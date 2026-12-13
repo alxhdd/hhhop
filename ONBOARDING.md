@@ -635,6 +635,7 @@ func (c *ShoppingCart) Add(item Item) error {
 ```
 
 ```py
+# A Python signature cannot list what it raises; the docstring names it.
 class TooMuch(Exception):
 	"""Raised when a cart line would exceed the ItemAmount maximum."""
 
@@ -1372,6 +1373,8 @@ func (inv *Inventory) Fill(buffer *[]Item, limit int) {
 ```
 
 ```py
+# Python passes references, so `&` needs no syntax: `fill` changes the
+# caller's list in place. A default value is never a mutable object.
 class Inventory:
 	def reserve(self, item_id: ItemId, amount: ItemAmount = ItemAmount(1)) -> bool:
 		return self._try_reserve(item_id, amount)
@@ -1509,8 +1512,10 @@ class ShoppingCart:
 	def items(self) -> list[Item]:
 		return [replace(item) for item in self._contents]  # a snapshot the caller owns
 
+	# Python has no read-only list. Sequence stops a type checker, not the
+	# caller, who still holds the live list.
 	def live_items(self) -> Sequence[Item]:
-		return self._contents  # live, and read-only at the type level
+		return self._contents
 ```
 
 ## 19. Fluent interfaces
@@ -1958,6 +1963,7 @@ func (l *DocumentLoader) Load(ctx context.Context, id DocID) (Document, error) {
 ```
 
 ```py
+# deferred is `async def`: the caller awaits the result.
 class DocumentLoader:
 	def __init__(self, storage: Storage) -> None:
 		self._storage = storage
