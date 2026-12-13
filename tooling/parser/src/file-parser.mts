@@ -1042,7 +1042,8 @@ function parseEnum(node: Node, out: FileParse): void {
 			`Cannot parse enum declaration: '${node.line.text}'.`));
 		return;
 	}
-	const base = m[2] as string;
+	// The base may be written in the dialect's own word: `str`, `int` (§4).
+	const base = active.scalars.get(m[2] as string) ?? (m[2] as string);
 	if (base !== 'string' && base !== 'integer') {
 		out.diagnostics.push(err(node.line.span, 'invalid-enum-base',
 			`Enum base must be 'string' or 'integer', found '${base}' (§5.3).`));

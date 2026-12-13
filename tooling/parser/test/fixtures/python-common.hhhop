@@ -9,6 +9,14 @@ struct Memory
 	tags Dict<string, string[]>
 	createdAt instant
 
+enum Status string
+	current
+	retired
+
+enum Level integer
+	low 1
+	high 2
+
 error NotCurrent
 	memory string
 
