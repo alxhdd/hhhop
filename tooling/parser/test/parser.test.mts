@@ -252,3 +252,34 @@ test('a reference lang without a known vocabulary is a warning and falls back to
 	assert.deepEqual(result.diagnostics.map(d => d.code), ['unknown-reference-lang']);
 	assert.equal(result.corpus.referenceLang, 'Cobol');
 });
+
+test('lowercase names may contain underscores', () => {
+	const result = parseCorpus(new Map([['x.hhhop', [
+		'param item_id string',
+		'error Too_Much',
+		'class Cart',
+		'\tstate line_items string[]',
+		'\top add_item(item_id, how_many integer = 1) -> bool',
+		'\t\tsteps:',
+		'\t\t\tcall .check_limit(item_id)',
+		'\t\t\titerate over line_items as line_item',
+		'\t\t\t\t~ compare',
+		'\tfn check_limit(item_id) -> void',
+		'\top clear_all delegates Cart.add_item',
+	].join('\n')]]));
+	// A type-like name keeps the old shape: `Too_Much` is not a valid error name.
+	assert.deepEqual(errors(result).map(d => d.code), ['malformed-declaration']);
+	const cart = component(result, 'Cart');
+	assert.deepEqual(cart.operations.map(o => o.name), ['add_item', 'check_limit', 'clear_all']);
+	const add = cart.operations[0];
+	assert.ok(add);
+	assert.deepEqual(add.parameters.map(p => p.name), ['item_id', 'how_many']);
+	assert.deepEqual(add.parameters[0]?.resolvedType, { kind: 'named', name: 'string' });
+	const steps = add.sections.find(s => s.kind === 'steps');
+	assert.ok(steps);
+	const [call, loop] = steps.lines;
+	assert.ok(call?.kind === 'step' && call.step.step === 'call');
+	assert.equal(call.step.method, 'check_limit');
+	assert.ok(loop?.kind === 'step' && loop.step.step === 'iterate');
+	assert.equal(loop.step.element, 'line_item');
+});

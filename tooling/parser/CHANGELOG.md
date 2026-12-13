@@ -20,6 +20,11 @@ vocabulary and notation.
   dialect a corpus used, apart from `corpus.referenceLang`.
 - `parseFile` and `parseTypeExpr` take an optional dialect; without it
   they behave as before.
+- Lowercase names may contain underscores (`record_note`, `item_id`,
+  `.try_to_store()`), under every reference language: operations,
+  `param` entries, called methods, `as` bindings, `ref` notes, labels,
+  buses and channels. Until now such an operation header was a
+  `malformed-header` error. Type names are unchanged.
 - New warning `unknown-reference-lang` for a directive value without a
   dialect; the TypeScript vocabulary then applies, as it did silently
   until now.

@@ -551,14 +551,14 @@ function checkRef(ctx: Ctx, name: string, span: Span): void {
 /** Scans a file's model text for SEE.<label> and REF./NT. markers. */
 function scanTextReferences(ctx: Ctx, file: FileParse): void {
 	const visitText = (text: string, span: Span): void => {
-		for (const m of text.matchAll(/\bSEE\.([A-Za-z][A-Za-z0-9]*)/g)) {
+		for (const m of text.matchAll(/\bSEE\.([A-Za-z][A-Za-z0-9_]*)/g)) {
 			const name = m[1] as string;
 			if (!ctx.labelSpans.has(name)) {
 				ctx.diagnostics.push(err(span, 'undefined-see-target',
 					`SEE.${name} references a label that is never defined (§3.5).`));
 			}
 		}
-		for (const m of text.matchAll(/\b(?:REF|NT)\.([A-Za-z][A-Za-z0-9]*)/g)) {
+		for (const m of text.matchAll(/\b(?:REF|NT)\.([A-Za-z][A-Za-z0-9_]*)/g)) {
 			checkRef(ctx, m[1] as string, span);
 		}
 	};

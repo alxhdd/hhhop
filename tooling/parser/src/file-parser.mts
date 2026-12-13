@@ -53,7 +53,7 @@ function parsePlaceholder(word: string): Placeholder | undefined {
 	if (PLACEHOLDER_WORDS.has(word)) {
 		return { placeholder: word as 'TBD' };
 	}
-	const m = /^(REF|NT)\.([A-Za-z][A-Za-z0-9]*)$/.exec(word);
+	const m = /^(REF|NT)\.([A-Za-z][A-Za-z0-9_]*)$/.exec(word);
 	if (m) return { placeholder: m[1] as 'REF', ref: m[2] as string };
 	return undefined;
 }
@@ -139,7 +139,7 @@ const VOID: TypeExpr = { kind: 'named', name: 'void' };
  */
 function bracketGeneric(text: string): TypeExpr | undefined {
 	if (!active.bracketGenerics) return undefined;
-	const generic = /^([A-Za-z][A-Za-z0-9]*)\[(.+)\]$/.exec(text);
+	const generic = /^([A-Za-z][A-Za-z0-9_]*)\[(.+)\]$/.exec(text);
 	if (!generic) return undefined;
 	const name = generic[1] as string;
 	const args = splitTop(generic[2] as string, ',').map(a => a.trim());
@@ -212,7 +212,7 @@ function typeExpr(raw: string): TypeExpr {
 		return { kind: 'literal', value: text };
 	}
 
-	const generic = /^([A-Za-z][A-Za-z0-9]*)<(.+)>$/.exec(text);
+	const generic = /^([A-Za-z][A-Za-z0-9_]*)<(.+)>$/.exec(text);
 	if (generic) {
 		return {
 			kind: 'named',
@@ -290,7 +290,7 @@ function parseDefault(raw: string): DefaultValue {
 	if (text.startsWith('```') && text.endsWith('```')) {
 		return { kind: 'fence', content: text.slice(3, -3) };
 	}
-	const qualified = /^([A-Z][A-Za-z0-9]*)\.([a-z][A-Za-z0-9]*)$/.exec(text);
+	const qualified = /^([A-Z][A-Za-z0-9]*)\.([a-z][A-Za-z0-9_]*)$/.exec(text);
 	if (qualified) {
 		return { kind: 'enum-member', enum: qualified[1] as string, member: qualified[2] as string };
 	}
@@ -334,7 +334,7 @@ function err(span: Span, code: string, message: string): Diagnostic {
 function parseStep(text: string): Step | undefined {
 	// `call X.y(args)` and the call-word-optional forms.
 	const callText = text.startsWith('call ') ? text.slice(5).trim() : text;
-	const call = /^((?:self|super|stdlib|[A-Z][A-Za-z0-9]*)?)\.([A-Za-z][A-Za-z0-9]*)\s*\(/.exec(callText);
+	const call = /^((?:self|super|stdlib|[A-Z][A-Za-z0-9]*)?)\.([A-Za-z][A-Za-z0-9_]*)\s*\(/.exec(callText);
 	if (call && (text.startsWith('call ') || callText === text)) {
 		const open = callText.indexOf('(');
 		const close = matchParen(callText, open);
@@ -398,7 +398,7 @@ function parseStep(text: string): Step | undefined {
 	if (text.startsWith('transition to ')) {
 		return { step: 'transition', state: text.slice(14).trim() };
 	}
-	const superCall = /^super\.([A-Za-z][A-Za-z0-9]*)\s*\((.*)\)\s*$/.exec(text);
+	const superCall = /^super\.([A-Za-z][A-Za-z0-9_]*)\s*\((.*)\)\s*$/.exec(text);
 	if (superCall) {
 		return { step: 'super', method: superCall[1] as string, args: superCall[2] as string };
 	}
@@ -465,7 +465,7 @@ function parseIterate(rest: string): Step {
 		tail = tail.slice(0, -11).trim();
 	}
 	let element: string | undefined;
-	const asM = /^as\s+([A-Za-z][A-Za-z0-9]*)$/.exec(tail);
+	const asM = /^as\s+([A-Za-z][A-Za-z0-9_]*)$/.exec(tail);
 	if (asM) element = asM[1] as string;
 	return { step: 'iterate', subject, element, parallel };
 }
@@ -578,7 +578,7 @@ function parseOperation(node: Node, diagnostics: Diagnostic[]): Operation | unde
 	}
 
 	// `op name delegates Component.op` (§11.5).
-	const delegate = /^([a-z][A-Za-z0-9]*)\s+delegates\s+(\S+)$/.exec(rest);
+	const delegate = /^([a-z][A-Za-z0-9_]*)\s+delegates\s+(\S+)$/.exec(rest);
 	if (delegate) {
 		op.name = delegate[1] as string;
 		op.delegates = { target: delegate[2] as string };
@@ -587,14 +587,14 @@ function parseOperation(node: Node, diagnostics: Diagnostic[]): Operation | unde
 	}
 
 	// Bare header — an override (§15.2).
-	if (/^[a-z][A-Za-z0-9]*$/.test(rest)) {
+	if (/^[a-z][A-Za-z0-9_]*$/.test(rest)) {
 		op.name = rest;
 		op.override = true;
 		parseOperationBody(node, op, diagnostics);
 		return op;
 	}
 
-	const header = splitTypeParams(rest, '[a-z][A-Za-z0-9]*');
+	const header = splitTypeParams(rest, '[a-z][A-Za-z0-9_]*');
 	if (!header || !header.rest.trimStart().startsWith('(')) {
 		diagnostics.push(err(node.line.span, 'malformed-header',
 			`Cannot parse ${intent} header: '${text}'.`));
@@ -756,7 +756,7 @@ function parseScenarios(
 ): void {
 	for (const child of node.children) {
 		if (child.line.lineKind === 'prose') continue;
-		const m = /^scenario(\s+([A-Za-z][A-Za-z0-9]*))?\s*$/.exec(child.line.text);
+		const m = /^scenario(\s+([A-Za-z][A-Za-z0-9_]*))?\s*$/.exec(child.line.text);
 		if (m) {
 			const name = m[2] as string | undefined;
 			if (!name) {
@@ -881,7 +881,7 @@ function parseComponent(node: Node, out: FileParse): void {
 
 /** Parses a `param` declaration (§5.6). */
 function parseParam(node: Node, into: ParamDecl[], diagnostics: Diagnostic[]): void {
-	const m = /^param\s+([a-z][A-Za-z0-9]*)\s+(.+)$/.exec(node.line.text);
+	const m = /^param\s+([a-z][A-Za-z0-9_]*)\s+(.+)$/.exec(node.line.text);
 	if (!m) {
 		diagnostics.push(err(node.line.span, 'malformed-declaration',
 			`Cannot parse param declaration: '${node.line.text}'.`));
@@ -896,7 +896,7 @@ function parseParam(node: Node, into: ParamDecl[], diagnostics: Diagnostic[]): v
 
 /** Parses a `ref` note (§5.7). */
 function parseRef(node: Node, into: RefDecl[], diagnostics: Diagnostic[]): void {
-	const m = /^ref\s+([A-Za-z][A-Za-z0-9]*)\s*$/.exec(node.line.text);
+	const m = /^ref\s+([A-Za-z][A-Za-z0-9_]*)\s*$/.exec(node.line.text);
 	if (!m) {
 		diagnostics.push(err(node.line.span, 'malformed-declaration',
 			`Cannot parse ref declaration: '${node.line.text}'.`));
@@ -1026,7 +1026,7 @@ function parseEnum(node: Node, out: FileParse): void {
 	if (inline !== '') {
 		// Single-line form: `name = value` pairs, string values quoted.
 		for (const part of splitTop(inline, ',')) {
-			const pm = /^\s*([A-Za-z][A-Za-z0-9]*)\s*=\s*(.+?)\s*$/.exec(part);
+			const pm = /^\s*([A-Za-z][A-Za-z0-9_]*)\s*=\s*(.+?)\s*$/.exec(part);
 			if (!pm) continue;
 			addMember(pm[1] as string, (pm[2] as string).replace(/^['"]|['"]$/g, ''), node.line.span);
 		}
@@ -1082,12 +1082,12 @@ function parseError(node: Node, out: FileParse): void {
 /** Parses `bus`, `channel`, and `event` declarations (§7). */
 function parseMessaging(node: Node, out: FileParse): void {
 	const text = node.line.text;
-	const busM = /^bus\s+([A-Za-z][A-Za-z0-9]*)\s*$/.exec(text);
+	const busM = /^bus\s+([A-Za-z][A-Za-z0-9_]*)\s*$/.exec(text);
 	if (busM) {
 		out.buses.push({ name: busM[1] as string, span: node.line.span });
 		return;
 	}
-	const chM = /^channel\s+([A-Za-z][A-Za-z0-9]*)\s+(\S+)\s+over\s+(\S+)\s*$/.exec(text);
+	const chM = /^channel\s+([A-Za-z][A-Za-z0-9_]*)\s+(\S+)\s+over\s+(\S+)\s*$/.exec(text);
 	if (chM) {
 		let delivery: string | undefined;
 		for (const child of node.children) {

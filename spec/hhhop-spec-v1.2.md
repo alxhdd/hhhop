@@ -365,6 +365,11 @@ with a lowercase one (constants stay SCREAMING_CASE, §5.5). This is normative �
 a bare word's case immediately tells type from name, for the reader and for
 tooling alike.
 
+Past its first letter a lowercase name is letters, digits and
+underscores, so `itemId` and `item_id` are both names; which style a
+corpus uses is its own choice, best made once. A type name has no
+underscore.
+
 **The rule binds the names the corpus declares** — those of a `type`,
 `struct`, `enum`, `variant`, `error`, `term`, and of a component — not the ones it
 borrows. The common types of §4 (`bool`, `integer`, `float`, `string`,
