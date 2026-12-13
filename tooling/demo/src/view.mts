@@ -16,7 +16,9 @@
  * two custom properties: `--demo-shift` of a line, the distance from
  * the place the line had before the redraw, for the stylesheet to slide
  * it from there, and `--demo-speed` of the presentation, the pace the
- * stylesheet divides the times of its slides by.
+ * stylesheet divides the times of its slides by. The presentation is
+ * marked `data-motion`, `on` or `off`, for the stylesheet to move
+ * things or keep them still (see the option `motion`).
  *
  * After a move forward the panes that change take their turns, in
  * display order, and the side of a pane shows it for its turn: the
@@ -29,8 +31,11 @@
  * settled. A line that goes stays in its place, marked `is-removed`,
  * until its pane has shown it going. The option `speed` sets the pace
  * of all that: the text effects, the moment of work, the pauses and
- * the slides. A click on a tab while the turns are still on ends them
- * at once: every pane shows what it holds.
+ * the slides; `setSpeed` changes it for the moves to come. A click on
+ * a tab while the turns are still on ends them at once: every pane
+ * shows what it holds. Without motion, which the option `motion` and
+ * `setMotion` decide and otherwise the visitor's system, a move
+ * forward shows its whole state at once, as any other move does.
  *
  * A tutorial shows the note of the current part in its pane, under the
  * line it is about, with the buttons that lead on: to the next part
@@ -39,6 +44,13 @@
  * The trail, next to the buttons, shows every step of the scenario as
  * a dot. A step on the path behind the current one is a button that
  * returns to it.
+ *
+ * With the option `steps` set to `list` the presentation, marked
+ * `data-steps="list"`, has a list of all steps in place of the buttons
+ * of the next steps and of the trail, for the stylesheet to set beside
+ * the panes. A step on the path is ticked off, and one behind the
+ * current step is a button that returns to it; a step that can come
+ * next is a button that takes it.
  *
  * The legend, under the counter, says what the marks of lines mean
  * and how many lines carry each of them at the moment. A marked line
@@ -78,6 +90,10 @@ const TRAIL_LABEL = 'Steps';
 const BACK_TO_LABEL = 'Back to';
 /** What the trail says behind the name of a step that can no longer be reached. */
 const SKIPPED_LABEL = 'skipped';
+/** What the list of steps says behind the name of a step on the path. */
+const DONE_LABEL = 'done';
+/** What the list of steps says behind the name of a step that is still to come. */
+const TODO_LABEL = 'to do';
 /** Label of the button of a note that shows the next part of the step. */
 const NEXT_PART_LABEL = 'Next';
 /** The key that leads on, as `KeyboardEvent.key` names it. */
@@ -129,6 +145,30 @@ function describeCount(count: LineCount, source: string | undefined): string {
 }
 
 /**
+ * Builds the item of `stop` for the list of steps; `next` holds the ids
+ * of the steps that can come next, in button order. The step is a
+ * button when it is on the path behind the current one, to return to,
+ * or can come next; any other is plain text. What the stylesheet shows
+ * in front of the name, a box ticked or not, is said behind it for
+ * assistive technology.
+ */
+function taskOf(stop: TrailStop, next: readonly string[]): HTMLLIElement {
+	const item = element('li', 'demo-task-item');
+	item.dataset['status'] = stop.status;
+	if (stop.status === 'current') item.setAttribute('aria-current', 'step');
+	const task = element(stop.status === 'taken' || next.includes(stop.id) ? 'button' : 'span', 'demo-task', stop.name);
+	if (task instanceof HTMLButtonElement) {
+		task.type = 'button';
+		task.dataset['step'] = stop.id;
+		if (next[0] === stop.id) task.setAttribute('aria-keyshortcuts', FORWARD_KEY);
+	}
+	const done = stop.status === 'taken' || stop.status === 'current';
+	task.append(element('span', 'demo-task-state', `, ${done ? DONE_LABEL : stop.status === 'skipped' ? SKIPPED_LABEL : TODO_LABEL}`));
+	item.append(task);
+	return item;
+}
+
+/**
  * Returns a box that holds `node` and is as tall as the tallest of
  * `texts` makes an element like it: every text lies in the box under
  * `node`, in an invisible copy of it that assistive technology skips.
@@ -162,7 +202,11 @@ export class PresentationView {
 	/** The outermost element of the presentation. */
 	private readonly frame: HTMLElement;
 	/** How fast the changes of a move are shown, as a share of the usual pace. */
-	private readonly speed: number;
+	private speed: number;
+	/** Whether moves are shown in motion; `undefined` leaves that to the visitor's system. */
+	private motion: boolean | undefined;
+	/** Whether the steps are offered as a list to tick off, not as buttons beside a trail. */
+	private readonly listed: boolean;
 	/** The side each pane stands on, keyed by pane id, in display order. */
 	private readonly sides = new Map<string, PaneSide>();
 	/** The element of each pane, keyed by pane id. */
@@ -195,7 +239,7 @@ export class PresentationView {
 	private readonly restartButton: HTMLButtonElement;
 	/** Holds one button per step reachable from the current one. */
 	private readonly nextButtons: HTMLElement;
-	/** Holds one dot per step of the scenario. */
+	/** Holds one dot per step of the scenario or, when the steps are a list, one task per step. */
 	private readonly trail: HTMLOListElement;
 	/** The element of every line shown, keyed by line id. */
 	private readonly lineNodes = new Map<string, HTMLElement>();
@@ -235,6 +279,10 @@ export class PresentationView {
 		this.frame.dataset['scenario'] = scenario.id;
 		this.speed = speedOf(options.speed);
 		this.frame.style.setProperty('--demo-speed', String(this.speed));
+		this.motion = options.motion;
+		this.animated();
+		this.listed = options.steps === 'list';
+		if (this.listed) this.frame.dataset['steps'] = 'list';
 		// A click anywhere inside brings the focus here, and with it the keys.
 		this.frame.tabIndex = -1;
 		this.frame.addEventListener('keydown', (event) => this.press(event));
@@ -340,9 +388,10 @@ export class PresentationView {
 		this.backButton.type = 'button';
 		this.restartButton.type = 'button';
 		this.backButton.setAttribute('aria-keyshortcuts', BACK_KEY);
-		this.trail = element('ol', 'demo-trail');
+		this.trail = element('ol', this.listed ? 'demo-tasks' : 'demo-trail');
 		this.trail.setAttribute('aria-label', TRAIL_LABEL);
-		controls.append(this.nextButtons, this.backButton, this.restartButton, this.trail);
+		if (this.listed) controls.append(this.trail, this.backButton, this.restartButton);
+		else controls.append(this.nextButtons, this.backButton, this.restartButton, this.trail);
 
 		this.backButton.addEventListener('click', () => this.move(this.player.back(), false));
 		this.restartButton.addEventListener('click', () => this.move(this.player.restart(), false));
@@ -354,7 +403,10 @@ export class PresentationView {
 		this.trail.addEventListener('click', (event) => {
 			const button = event.target instanceof Element ? event.target.closest('button') : null;
 			const stepId = button?.dataset['step'];
-			if (stepId !== undefined) this.move(this.player.backTo(stepId), false);
+			if (stepId === undefined) return;
+			// In a list of steps a button leads on as well as back.
+			if (this.player.state.next.some((next) => next.id === stepId)) this.move(this.player.advance(stepId), true);
+			else this.move(this.player.backTo(stepId), false);
 		});
 
 		// The buttons come first so they stay where they are while the panes below grow and shrink.
@@ -364,6 +416,29 @@ export class PresentationView {
 		this.redraw(state.panes, false, false, false);
 		root.replaceChildren(this.frame);
 		if (options.focus === true && document.activeElement === document.body) this.frame.focus({ preventScroll: true });
+	}
+
+	/** Sets the pace of what the moves to come show (see `ViewOptions.speed`); what is on its way keeps its pace. */
+	public setSpeed(speed: number): void {
+		this.speed = speedOf(speed);
+		this.frame.style.setProperty('--demo-speed', String(this.speed));
+	}
+
+	/**
+	 * Sets whether moves are shown in motion (see `ViewOptions.motion`);
+	 * `undefined` leaves that to the visitor's system again. Without
+	 * motion, the turns a move left in progress end at once.
+	 */
+	public setMotion(motion: boolean | undefined): void {
+		this.motion = motion;
+		if (!this.animated()) this.finish();
+	}
+
+	/** Tells whether moves are shown in motion at the moment, and marks the presentation `data-motion` to say so. */
+	private animated(): boolean {
+		const animated = this.motion ?? !matchMedia('(prefers-reduced-motion: reduce)').matches;
+		this.frame.dataset['motion'] = animated ? 'on' : 'off';
+		return animated;
 	}
 
 	/**
@@ -387,8 +462,8 @@ export class PresentationView {
 	/**
 	 * Shows `state` after a move the visitor made, and keeps the
 	 * keyboard focus on a usable button. After a move `forward` the
-	 * changes come with text effects, unless the visitor asked for
-	 * reduced motion: the panes that change take their turns (see
+	 * changes come with text effects, unless the presentation is shown
+	 * without motion: the panes that change take their turns (see
 	 * `unfold`), and the others show the state at once. Any other move
 	 * shows the whole state at once: one forward lets every side show
 	 * the first of its panes that changed, and after one back a side
@@ -401,7 +476,7 @@ export class PresentationView {
 		if (!forward || this.frame.dataset['step'] !== state.stepId) this.worked = undefined;
 		this.renderStep(state);
 		const part = state.part;
-		if (forward && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+		if (forward && this.animated()) {
 			const changing = state.panes.filter((pane) => this.differs(pane));
 			// Until its turn a pane shows the state before the move, without the marks of the step before.
 			for (const pane of changing) {
@@ -594,7 +669,12 @@ export class PresentationView {
 	private refocus(preferred?: HTMLElement): void {
 		const focused = document.activeElement;
 		const lost = !(focused instanceof HTMLElement) || !this.root.contains(focused) || (focused instanceof HTMLButtonElement && focused.disabled);
-		if (lost) (preferred ?? this.nextButtons.querySelector('button') ?? this.backButton).focus({ preventScroll: this.note !== undefined });
+		if (lost) (preferred ?? this.onward() ?? this.backButton).focus({ preventScroll: this.note !== undefined });
+	}
+
+	/** Returns the first button outside the panes that leads to a next step, when there is one. */
+	private onward(): HTMLButtonElement | null {
+		return this.listed ? this.trail.querySelector<HTMLButtonElement>('[data-status="ahead"] button') : this.nextButtons.querySelector('button');
 	}
 
 	/**
@@ -741,7 +821,7 @@ export class PresentationView {
 		}
 	}
 
-	/** Draws everything of `state` but the panes: the current step, the counter, the legend, the buttons and the trail. */
+	/** Draws everything of `state` but the panes: the current step, the counter, the legend, and the buttons with the trail or else the list of steps. */
 	private renderStep(state: PresentationState): void {
 		this.frame.dataset['step'] = state.stepId;
 		this.pointed = undefined;
@@ -760,6 +840,13 @@ export class PresentationView {
 		}));
 		this.backButton.disabled = !state.canGoBack;
 		this.restartButton.disabled = !state.canGoBack;
+		if (this.listed) {
+			// A scenario of one step has no list to show.
+			this.trail.hidden = state.trail.length < 2;
+			const next = state.next.map((each) => each.id);
+			this.trail.replaceChildren(...state.trail.map((stop) => taskOf(stop, next)));
+			return;
+		}
 		this.nextButtons.replaceChildren(...state.next.map((next, index) => {
 			const button = element('button', 'demo-button demo-forward', next.name);
 			button.type = 'button';
@@ -914,7 +1001,7 @@ export class PresentationView {
 }
 
 /** Replaces the content of `root` with a description of `error`; a `ScenarioError` lists every problem it carries. */
-function renderError(root: HTMLElement, error: unknown): void {
+export function renderError(root: HTMLElement, error: unknown): void {
 	const box = element('div', 'demo-error');
 	box.setAttribute('role', 'alert');
 	box.append(element('p', 'demo-error-message', error instanceof Error ? error.message : String(error)));

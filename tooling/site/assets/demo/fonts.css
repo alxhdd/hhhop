@@ -1,0 +1,33 @@
+/* The typefaces of the site for the demo page. The stylesheet of the
+   demo engine names system fonts; this one, loaded after it, puts the
+   faces of the site in their place. The files are those site.css uses. */
+
+@font-face {
+	font-family: 'Ubuntu Sans';
+	font-style: normal;
+	font-weight: 400 700;
+	font-stretch: 100%;
+	font-display: swap;
+	src: url(../fonts/ubuntu-sans-latin.woff2) format('woff2');
+}
+
+@font-face {
+	font-family: 'JetBrains Mono';
+	font-style: normal;
+	font-weight: 400 700;
+	font-display: swap;
+	src: url(../fonts/jetbrains-mono-latin.woff2) format('woff2');
+}
+
+@font-face {
+	font-family: 'JetBrains Mono';
+	font-style: italic;
+	font-weight: 400;
+	font-display: swap;
+	src: url(../fonts/jetbrains-mono-italic-latin.woff2) format('woff2');
+}
+
+:root {
+	--font-sans: 'Ubuntu Sans', system-ui, sans-serif;
+	--font-mono: 'JetBrains Mono', ui-monospace, monospace;
+}

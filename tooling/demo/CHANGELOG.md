@@ -1,5 +1,80 @@
 # Changelog — @hhhop/demo
 
+## 0.8.0 — 2026-12-13
+
+- A stage that shows the scenario its address asks for: the new
+  element `<hhhop-stage catalogue="…">` loads a catalogue, the list of
+  the scenarios it offers, and shows one of them as a `<hhhop-demo>`
+  in the stage layout. The address of the page names the scenario by
+  its id in the parameter `scenario`, as in
+  `stage.html?scenario=files`; without one the stage shows the first
+  scenario of the catalogue, and an id the catalogue does not have is
+  reported with the ids there are. The attributes `steps`, `speed` and
+  `tutor` of the stage are handed on to the presentation.
+- A catalogue is a JSON document of the format
+  `hhhop-demo-catalogue/1`: for every scenario its `id`, its `title`
+  and `src`, the address of its document relative to the catalogue.
+  `scenarios/index.json` is the catalogue of the scenarios of this
+  package; a test keeps it in step with them. `loadCatalogue`,
+  `parseCatalogue`, `entryOf` and `requestedScenario` read one and
+  find a scenario in it; `CatalogueError` reports what is wrong.
+- The stage has a menu of its scenarios above the presentation: the
+  title of the scenario shown, which opens a list of links, one per
+  scenario of the catalogue. A link followed in place changes the
+  address and the presentation without loading the page anew, and the
+  Back button of the browser returns to the scenario before; a link
+  can also be copied or opened in another tab. The menu closes on
+  Escape and when the focus or a click goes elsewhere. A presentation
+  on a stage does not show its own title: the menu says it, and the
+  title of the page names the scenario in front of its own.
+  `addressOf` gives the address that asks for a scenario.
+- The stage has settings, behind a button beside the menu: the pace
+  of what a move shows (0.5×, 1×, 1.5× or 2×), the size of the text
+  of the presentation (85%, 100%, 120% or 140%), and whether moves
+  are shown in motion, which follows the visitor's system until it is
+  set. A setting takes effect at once and the browser keeps it for
+  the next visit, under `hhhop.demo.settings`; `Reset` forgets them
+  all. The attribute `speed` of the stage is the pace until the
+  visitor sets another. `parseSettings` and `formatSettings` read
+  and write what the browser keeps.
+- `<hhhop-demo>` takes `motion="on"` or `motion="off"`, and `mount`
+  the option `motion`: with it a presentation moves or stays still
+  whatever the visitor's system asks for. A change of the attribute,
+  and one of `speed`, reaches the presentation shown: `setMotion` and
+  `setSpeed` of the view do that. The view marks the presentation
+  `data-motion`, and the stylesheet keys its animations on that mark
+  in place of the media query.
+- The text of a presentation is as large as the stylesheet says times
+  the custom property `--demo-text`, 1 unless a page sets it.
+- The stage page is such a stage. The package exports the element as
+  `@hhhop/demo/stage`, and `page.mjs` registers it beside
+  `<hhhop-demo>`.
+- A new scenario, `order`: an order as a state machine that announces
+  its changes. Its five steps go from two sentences of prose to a
+  `states:` section, transitions, a returned error and three events
+  on a channel, in two files of specification and two of code. The
+  count of guessed lines falls from six to none, and the last step
+  brings one back, in plain sight: the bus the specification names
+  and does not describe.
+
+## 0.7.0 — 2026-12-13
+
+- The steps can be offered as a list to tick off: with the attribute
+  `steps="list"` of `<hhhop-demo>`, or the option `steps` of `mount`,
+  the presentation has a list of all steps in place of the buttons of
+  the next steps and of the trail. A step on the path is ticked off
+  and the current one stands out; a step behind it is a button that
+  returns to it, a step that can come next is a button that takes it,
+  and a step that can no longer be reached is struck through. `Back`,
+  `Start over` and the arrow keys work as before. In a window wider
+  than 1100 px the list stands to the left of the step and the panes,
+  and the two sides stay beside each other down to 360 px each; in a
+  narrower one it stands above them, its tasks side by side as far as
+  they fit, each at least 240 px wide. Without the attribute the
+  presentation looks as before. The test page shows the sample
+  scenario with such a list, and the scenario of several files with
+  one as a tutorial; the stage page has the list too.
+
 ## 0.6.0 — 2026-12-13
 
 - A scenario can have several panes on either side: a pane names its

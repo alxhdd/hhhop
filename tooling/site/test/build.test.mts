@@ -6,20 +6,21 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { after, test } from 'node:test';
 
 import { buildSite, renderSite, toClassicScript } from '../src/build.mjs';
 import { LANDING } from '../src/content.mjs';
+import { HOP_BY_HOP_NAME, parseHopByHop, readHopByHopSources } from '../src/hop-by-hop.mjs';
 import { LANGUAGE_BOOT, STYLESHEET_PATH } from '../src/layout.mjs';
 import { renderFeature } from '../src/pages/feature.mjs';
 import { renderFeaturesIndex } from '../src/pages/features-index.mjs';
 import { renderLanding } from '../src/pages/landing.mjs';
 import { parseOnboarding, StructureError } from '../src/parse.mjs';
-import type { BuildOptions, BuildResult } from '../src/types.mjs';
-import { documentWith, featureLines, LIVE_ONBOARDING, liveOnboarding, PACKAGE_ROOT } from './helpers.mjs';
+import type { BuildOptions, BuildResult, HopByHopModel } from '../src/types.mjs';
+import { DEMO_MODULES_DIR, EXPLAIN_MODULES_DIR, LIVE_DEMO, LIVE_EXPLAIN, LIVE_HOP_BY_HOP, LIVE_ONBOARDING, PACKAGE_ROOT, documentWith, featureLines, liveOnboarding } from './helpers.mjs';
 
 /** Strings of the design tool's template syntax; none may reach the output. */
 const FORBIDDEN = ['{{', '<sc-', 'x-dc', 'support.js'];
@@ -39,13 +40,18 @@ function temporaryDirectory(): string {
 	return directory;
 }
 
-/** Returns build options that read `onboardingPath` and write to `outDir`. */
-function optionsFor(onboardingPath: string, outDir: string): BuildOptions {
+/** Returns build options that read `onboardingPath` and `hopByHopDir` and write to `outDir`. */
+function optionsFor(onboardingPath: string, outDir: string, hopByHopDir: string = LIVE_HOP_BY_HOP): BuildOptions {
 	return {
 		onboardingPath,
+		hopByHopDir,
 		outDir,
 		assetsDir: join(PACKAGE_ROOT, 'assets'),
 		clientScriptPath: join(PACKAGE_ROOT, 'dist', 'src', 'client', 'site.mjs'),
+		demoDir: LIVE_DEMO,
+		demoModulesDir: DEMO_MODULES_DIR,
+		explainDir: LIVE_EXPLAIN,
+		explainModulesDir: EXPLAIN_MODULES_DIR,
 	};
 }
 
@@ -54,6 +60,11 @@ const liveBuild: { outDir: string; result: BuildResult } = (() => {
 	const outDir = join(temporaryDirectory(), 'site');
 	return { outDir, result: buildSite(optionsFor(LIVE_ONBOARDING, outDir)) };
 })();
+
+/** Parses the repository's current Hop by Hop directory. */
+function liveHopByHop(): HopByHopModel {
+	return parseHopByHop(readHopByHopSources(LIVE_HOP_BY_HOP));
+}
 
 /** Reads a file of the shared live build. */
 function readBuilt(path: string): string {
@@ -76,13 +87,18 @@ const SMALL = documentWith([
 	...featureLines(3, 'Third thing'),
 ]);
 
-test('the build writes the landing page, the index and one page per feature', () => {
+test('the build writes the landing page, the index, one page per feature and the Hop by Hop pages', () => {
 	const model = parseOnboarding(liveOnboarding());
+	const written = liveHopByHop().hops.flatMap((entry) => (entry.written ? [entry.written] : []));
 	const { pages, files } = liveBuild.result;
-	assert.equal(pages.length, model.features.length + 2);
+	assert.equal(pages.length, model.features.length + 2 + written.length + 2);
 	assert.ok(pages.includes('index.html'));
 	assert.ok(pages.includes('features/index.html'));
 	for (const feature of model.features) assert.ok(pages.includes(`features/${feature.slug}/index.html`));
+	assert.ok(pages.includes('hop-by-hop/index.html'));
+	assert.ok(pages.includes('hop-by-hop/all/index.html'));
+	assert.ok(written.length > 0);
+	for (const hop of written) assert.ok(pages.includes(`hop-by-hop/${hop.slug}/index.html`));
 	for (const page of pages) assert.ok(statSync(join(liveBuild.outDir, page)).isFile(), page);
 	assert.ok(files.includes('site.css'));
 	assert.ok(files.includes('site.js'));
@@ -179,6 +195,9 @@ test('header navigation marks the current section', () => {
 	assert.match(readBuilt('index.html'), /<a href="\.\/index\.html" aria-current="page">Overview<\/a>/);
 	assert.match(readBuilt('features/index.html'), /<a href="\.\.\/features\/index\.html" aria-current="page">Features<\/a>/);
 	assert.match(readBuilt(`features/${model.features[0]!.slug}/index.html`), /<a href="\.\.\/\.\.\/features\/index\.html" aria-current="true">Features<\/a>/);
+	assert.match(readBuilt('index.html'), /<a href="\.\/hop-by-hop\/index\.html">Hop by Hop<\/a>/);
+	assert.match(readBuilt('hop-by-hop/index.html'), /<a href="\.\.\/hop-by-hop\/index\.html" aria-current="true">Hop by Hop<\/a>/);
+	assert.match(readBuilt('index.html'), /<a href="\.\/explain\/index\.html">Explainer<\/a>/);
 });
 
 test('the footer names the spec version, links the license and the repository', () => {
@@ -244,7 +263,7 @@ test('the landing page fails loudly when its sample feature is missing', () => {
 	assert.throws(() => renderLanding(model), (error: unknown) => (
 		error instanceof StructureError && /landing page: feature \d+ is missing/.test(error.message)
 	));
-	assert.throws(() => renderSite(model), StructureError);
+	assert.throws(() => renderSite(model, liveHopByHop()), StructureError);
 });
 
 test('a rebuild removes stale files', () => {
@@ -269,6 +288,31 @@ test('a failed build leaves the previous output untouched', () => {
 	assert.equal(readFileSync(join(outDir, 'index.html'), 'utf8'), readBuilt('index.html'));
 });
 
+test('a hop with an address the plan does not know fails the build and leaves the previous output untouched', () => {
+	const directory = temporaryDirectory();
+	const outDir = join(directory, 'site');
+	buildSite(optionsFor(LIVE_ONBOARDING, outDir));
+	const broken = join(directory, 'hop-by-hop');
+	cpSync(LIVE_HOP_BY_HOP, broken, { recursive: true });
+	const first = readHopByHopSources(broken).files[0]!;
+	writeFileSync(join(broken, first.name), `${first.text}\nSee §99.9.\n`);
+	assert.throws(() => buildSite(optionsFor(LIVE_ONBOARDING, outDir, broken)), (error: unknown) => (
+		error instanceof StructureError && error.document === HOP_BY_HOP_NAME && error.message === `${first.name}: the address §99.9 names no section of the plan`
+	));
+	assert.equal(readFileSync(join(outDir, 'hop-by-hop', 'index.html'), 'utf8'), readBuilt('hop-by-hop/index.html'));
+});
+
+test('the image is built with the Hop by Hop directory in its context', () => {
+	assert.ok(
+		readFileSync(join(PACKAGE_ROOT, 'Dockerfile'), 'utf8').includes('COPY spec/hop-by-hop /repo/spec/hop-by-hop\n'),
+		'Dockerfile must copy spec/hop-by-hop next to ONBOARDING.md',
+	);
+	assert.ok(
+		readFileSync(join(PACKAGE_ROOT, 'Dockerfile.dockerignore'), 'utf8').includes('!spec/hop-by-hop\n'),
+		'Dockerfile.dockerignore must let spec/hop-by-hop into the build context',
+	);
+});
+
 test('the build refuses to replace a directory that is not a previous build', () => {
 	const outDir = temporaryDirectory();
 	writeFileSync(join(outDir, 'notes.txt'), 'keep me');
@@ -291,7 +335,7 @@ test('the Content-Security-Policy of the deployment allows the one inline script
 		}
 		assert.ok(!/\son[a-z]+="/.test(readBuilt(page)), `${page}: inline event handler`);
 	}
-	assert.equal(inline, liveBuild.result.pages.length - 2);
+	assert.equal(inline, parseOnboarding(liveOnboarding()).features.length);
 });
 
 test('the access log directory is the same in the server configuration, the image and the volume', () => {

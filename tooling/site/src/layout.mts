@@ -5,13 +5,19 @@
  */
 
 import { LINKS, SHARED } from './content.mjs';
+import { DEMO_PATH } from './demo.mjs';
+import { EXPLAIN_PATH } from './explain.mjs';
 import { escapeAttr, escapeText } from './html.mjs';
-import type { Feature, NavSection, PageOptions } from './types.mjs';
+import type { Feature, Hop, NavSection, PageOptions } from './types.mjs';
 
 /** Output path of the landing page, relative to the site root. */
 export const LANDING_PATH = 'index.html';
 /** Output path of the features index, relative to the site root. */
 export const FEATURES_INDEX_PATH = 'features/index.html';
+/** Output path of the Hop by Hop contents, relative to the site root. */
+export const HOPS_INDEX_PATH = 'hop-by-hop/index.html';
+/** Output path of the page with every written hop, relative to the site root. */
+export const HOPS_ALL_PATH = 'hop-by-hop/all/index.html';
 /** Output name of the stylesheet. */
 export const STYLESHEET_PATH = 'site.css';
 /** Output name of the browser script. */
@@ -30,6 +36,11 @@ export function featurePath(feature: Feature): string {
 	return `features/${feature.slug}/index.html`;
 }
 
+/** Returns the output path of a hop's page, relative to the site root. */
+export function hopPath(hop: Hop): string {
+	return `hop-by-hop/${hop.slug}/index.html`;
+}
+
 /** Renders one entry of the header navigation, marked when it names the current section. */
 function navLink(href: string, label: string, current: '' | 'page' | 'true'): string {
 	const mark = current ? ` aria-current="${current}"` : '';
@@ -39,12 +50,16 @@ function navLink(href: string, label: string, current: '' | 'page' | 'true'): st
 /** Renders the header: wordmark and main navigation. */
 function renderHeader(root: string, section: NavSection): string {
 	const features = section === 'features-index' ? 'page' : section === 'feature' ? 'true' : '';
+	const hops = section === 'hop-by-hop' ? 'true' : '';
 	return [
 		'<header class="site-header container">',
 		`<a class="wordmark" href="${root}${LANDING_PATH}" aria-label="${escapeAttr(SHARED.homeLabel)}">${SHARED.wordmarkStart}<span>${SHARED.wordmarkAccent}</span></a>`,
 		`<nav class="site-nav" aria-label="${escapeAttr(SHARED.navLabel)}">`,
 		navLink(LINKS.specification, SHARED.navSpecification, ''),
+		navLink(`${root}${HOPS_INDEX_PATH}`, SHARED.navHopByHop, hops),
 		navLink(`${root}${FEATURES_INDEX_PATH}`, SHARED.navFeatures, features),
+		navLink(`${root}${DEMO_PATH}`, SHARED.navDemo, ''),
+		navLink(`${root}${EXPLAIN_PATH}`, SHARED.navExplainer, ''),
 		navLink(`${root}${LANDING_PATH}`, SHARED.navOverview, section === 'landing' ? 'page' : ''),
 		navLink(LINKS.repository, SHARED.navGitHub, ''),
 		'</nav>',

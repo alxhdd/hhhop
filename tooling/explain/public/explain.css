@@ -1,0 +1,416 @@
+/* Stylesheet of the hhhop explainer and of its test page.
+   The colours are the design tokens of the hhhop site. */
+
+:root {
+	--bg: #08121F;
+	--surface-spec: #0A1826;
+	--surface-code: #0E2230;
+	--text: #EEF5F2;
+	--text-2: #B9C8CE;
+	--text-3: #8FA6B0;
+	--text-code: #E3EEF0;
+	--hairline: #1E3443;
+	--edge: #2A4552;
+	--edge-spec: #2B6B60;
+	--accent: #5EE6C1;
+	--guess: #FFB86B;
+	--sky: #7CC4FF;
+	--violet: #B9A2FF;
+	--sun: #F2E36B;
+	--font-sans: system-ui, sans-serif;
+	--font-mono: ui-monospace, 'JetBrains Mono', monospace;
+}
+
+body {
+	margin: 0;
+	background: var(--bg);
+	color: var(--text-2);
+	font: 17px/1.55 var(--font-sans);
+}
+
+main {
+	max-width: 1440px;
+	margin: 0 auto;
+	padding: 32px;
+}
+
+h1 {
+	color: var(--text);
+	letter-spacing: -0.03em;
+	line-height: 1.15;
+}
+
+code {
+	font-family: var(--font-mono);
+	font-size: 0.86em;
+}
+
+a {
+	color: var(--accent);
+}
+
+/* The explainer: the field on the left, the panel on the right. The
+   panel stays in sight while the page scrolls along a long source. */
+
+hhhop-explain {
+	display: block;
+}
+
+/* Until the script draws the explainer, the source between the tags
+   shows as it is. */
+
+hhhop-explain > pre {
+	margin: 0;
+	padding: 12px 16px;
+	border: 1px solid var(--edge-spec);
+	border-radius: 6px;
+	background: var(--surface-spec);
+	color: var(--text-code);
+	font: 14px/1.5 var(--font-mono);
+	tab-size: 4;
+	overflow-x: auto;
+}
+
+.explain {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	gap: 24px;
+	align-items: start;
+}
+
+.explain-source {
+	min-width: 0;
+}
+
+/* The field. One row is one line of the source: nothing wraps, and
+   the field scrolls sideways under the numbers of its lines. */
+
+.explain-editor {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	border: 1px solid var(--edge-spec);
+	border-radius: 6px;
+	background: var(--surface-spec);
+	color: var(--text-code);
+	font: 14px/1.5 var(--font-mono);
+	tab-size: 4;
+}
+
+.explain-editor:focus-within {
+	border-color: var(--accent);
+}
+
+.explain-numbers {
+	padding: 12px 0;
+	border-right: 1px solid var(--hairline);
+	color: var(--text-3);
+	text-align: right;
+	user-select: none;
+}
+
+.explain-number {
+	height: 1.5em;
+	padding: 0 10px 0 12px;
+}
+
+.explain-number.is-active {
+	color: var(--accent);
+}
+
+.explain-scroll {
+	overflow-x: auto;
+	scrollbar-color: var(--edge) transparent;
+}
+
+.explain-sheet {
+	position: relative;
+	box-sizing: border-box;
+	width: max-content;
+	min-width: 100%;
+	padding: 12px 16px;
+}
+
+.explain-row {
+	height: 1.5em;
+	margin: 0 -16px;
+	padding: 0 16px;
+	white-space: pre;
+}
+
+.explain-row.is-active {
+	background: rgba(94, 230, 193, 0.1);
+}
+
+.explain-row.is-excess,
+.explain-number.is-excess {
+	color: var(--text-3);
+	opacity: 0.6;
+}
+
+/* The textarea lies over the rows, letter over letter: same font, same
+   padding, same tabs. Its own text is clear, so the colours of the
+   rows show through; the caret and the selection are its own. */
+
+.explain-input {
+	position: absolute;
+	inset: 0;
+	box-sizing: border-box;
+	width: 100%;
+	height: 100%;
+	margin: 0;
+	padding: 12px 16px;
+	border: 0;
+	outline: none;
+	background: transparent;
+	color: transparent;
+	caret-color: var(--text);
+	font: inherit;
+	letter-spacing: inherit;
+	tab-size: inherit;
+	white-space: pre;
+	overflow: hidden;
+	resize: none;
+}
+
+.explain-input::placeholder {
+	color: var(--text-3);
+}
+
+.explain-input::selection {
+	background: rgba(124, 196, 255, 0.3);
+	color: transparent;
+}
+
+.explain-status,
+.explain-keys {
+	margin: 8px 0 0;
+	font-size: 14px;
+	color: var(--text-3);
+}
+
+.explain-status {
+	color: var(--guess);
+}
+
+/* What a fragment is decides its colour: in the field, in the repeated
+   line, on its note and along its wire. */
+
+[data-kind] {
+	--kind: var(--text-code);
+}
+
+[data-kind="keyword"] {
+	--kind: var(--accent);
+}
+
+[data-kind="type"] {
+	--kind: var(--sky);
+}
+
+[data-kind="value"] {
+	--kind: var(--sun);
+}
+
+[data-kind="constraint"],
+[data-kind="guarantee"] {
+	--kind: var(--violet);
+}
+
+[data-kind="sign"],
+[data-kind="prose"] {
+	--kind: var(--text-2);
+}
+
+[data-kind="comment"],
+[data-kind="unknown"] {
+	--kind: var(--text-3);
+}
+
+.explain-token {
+	color: var(--kind);
+}
+
+.explain-token[data-kind="comment"] {
+	font-style: italic;
+}
+
+.explain-token[data-kind="unknown"] {
+	text-decoration: underline dotted var(--text-3);
+	text-underline-offset: 3px;
+}
+
+/* The panel: the line that is pointed at, repeated outside the field,
+   with a note for each of its fragments. */
+
+.explain-panel {
+	position: sticky;
+	top: 16px;
+	box-sizing: border-box;
+	min-width: 0;
+	max-height: calc(100vh - 32px);
+	padding: 16px;
+	border: 1px solid var(--edge);
+	border-radius: 6px;
+	background: var(--surface-code);
+	overflow: auto;
+	scrollbar-gutter: stable;
+	scrollbar-color: var(--edge) transparent;
+}
+
+.explain-caption {
+	margin: 0 0 12px;
+	font-size: 13px;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	color: var(--text-3);
+}
+
+.explain-hint {
+	margin: 0;
+	font-size: 15px;
+}
+
+/* A figure is one row of the repeated line with its notes; a line
+   wider than the panel has several. The wires are drawn over the
+   figure. A row breaks only when a single fragment is wider than the
+   panel. */
+
+.explain-figure {
+	position: relative;
+}
+
+.explain-figure + .explain-figure {
+	margin-top: 20px;
+	padding-top: 16px;
+	border-top: 1px dashed var(--hairline);
+}
+
+.explain-figure-line {
+	color: var(--text-code);
+	font: 15px/1.5 var(--font-mono);
+	tab-size: 4;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.explain-part {
+	padding-bottom: 2px;
+	border-bottom: 2px solid var(--kind);
+	color: var(--kind);
+	cursor: default;
+}
+
+.explain-part[data-kind="unknown"] {
+	border-bottom-style: dotted;
+}
+
+.explain-notes {
+	display: grid;
+	gap: 8px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.explain-note {
+	padding: 8px 12px;
+	border: 1px solid var(--edge);
+	border-right: 2px solid var(--kind);
+	border-radius: 6px;
+	background: var(--surface-spec);
+}
+
+.explain-note[data-kind="unknown"] {
+	border-style: dashed;
+}
+
+.explain-note-head {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 12px;
+	align-items: baseline;
+	justify-content: space-between;
+}
+
+.explain-note-text {
+	color: var(--kind);
+	font-size: 14px;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.explain-note-kind {
+	font-size: 12px;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	color: var(--text-3);
+}
+
+.explain-note-body {
+	margin: 4px 0 0;
+	font-size: 15px;
+	line-height: 1.45;
+	color: var(--text-2);
+}
+
+.explain-code {
+	color: var(--text);
+}
+
+.explain-note-spec {
+	margin: 4px 0 0;
+	font-size: 13px;
+	color: var(--text-3);
+}
+
+.explain-wires {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	overflow: visible;
+	pointer-events: none;
+}
+
+.explain-wire {
+	fill: none;
+	stroke: var(--kind);
+	stroke-width: 1;
+	opacity: 0.7;
+}
+
+/* Pointing at a fragment or at its note lights the pair and its wire,
+   and dims the rest of the figure. */
+
+.explain-panel.has-lit .explain-part:not(.is-lit),
+.explain-panel.has-lit .explain-note:not(.is-lit) {
+	opacity: 0.45;
+}
+
+.explain-panel.has-lit .explain-wire:not(.is-lit) {
+	opacity: 0.15;
+}
+
+.explain-wire.is-lit {
+	stroke-width: 2;
+	opacity: 1;
+}
+
+.explain-note.is-lit {
+	border-color: var(--kind);
+}
+
+/* On a narrow window the panel stands under the field and stays at the
+   bottom of the window. */
+
+@media (max-width: 1000px) {
+	.explain {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.explain-panel {
+		top: auto;
+		bottom: 0;
+		max-height: 50vh;
+	}
+}

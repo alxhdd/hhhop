@@ -30,6 +30,11 @@ function files(): Scenario {
 	return JSON.parse(readFileSync(join(PACKAGE_ROOT, 'scenarios', 'files.json'), 'utf8')) as Scenario;
 }
 
+/** Returns a fresh copy of the scenario of an order, as parsed JSON. */
+function order(): Scenario {
+	return JSON.parse(readFileSync(join(PACKAGE_ROOT, 'scenarios', 'order.json'), 'utf8')) as Scenario;
+}
+
 /** Returns the ids of the panes of `panes` that hold a line: the files there are at the moment. */
 function filled(panes: PaneState[]): string[] {
 	return panes.filter((pane) => pane.lines.length > 0).map((pane) => pane.id);
@@ -123,6 +128,25 @@ test('the scenario of several files is valid, and its files come and go', () => 
 	const last = replay(scenario, ['one-file', 'split', 'returned', 'max-items']);
 	assert.deepEqual(countLines(scenario, [last]), { source: 3, sourcePanes: 2, derived: 2, derivedPanes: 1 });
 	assert.deepEqual([returned, last].map((panes) => countMarks(scenario, panes).map((mark) => mark.lines)), [[2], [1]]);
+});
+
+test('the scenario of an order is valid, loses its guesses step by step and ends with one, on the bus', () => {
+	const scenario = order();
+	assert.deepEqual(validateScenario(scenario), []);
+	assert.deepEqual([panesOn(scenario, 'source'), panesOn(scenario, 'derived')], [['spec', 'events'], ['code', 'bus']]);
+
+	const path = ['prose', 'states', 'transitions', 'refusals', 'events'];
+	const states = path.map((_, index) => replay(scenario, path.slice(0, index + 1)));
+	assert.deepEqual(states.map((panes) => countMarks(scenario, panes).map((mark) => mark.lines)), [[6], [5], [2], [0], [1]]);
+
+	// The second file of each side comes with the last step only.
+	assert.deepEqual(states.map(filled), [['spec', 'code'], ['spec', 'code'], ['spec', 'code'], ['spec', 'code'], ['spec', 'events', 'code', 'bus']]);
+
+	// The guess that is left is the line made from the declaration of the bus.
+	const last = states[states.length - 1]!;
+	const guessed = last.flatMap((pane) => pane.lines.filter((line) => line.marks.includes('guess')).map((line) => line.id));
+	assert.deepEqual(guessed, ['ts.bus']);
+	assert.deepEqual(linkMap(last).get('bus'), ['ts.bus']);
 });
 
 test('the start step builds the initial content from empty panes', () => {

@@ -1,22 +1,29 @@
 /**
- * The build: ONBOARDING.md in, a directory of plain files out.
+ * The build: ONBOARDING.md, the Hop by Hop directory and the demo
+ * engine in, a directory of plain files out.
  *
- * One call reads the document, parses it, renders every page in memory
- * and only then replaces the output directory, so a document with a
- * broken structure never leaves a partial site behind. The build is
- * deterministic, needs no network access and writes nothing outside its
- * output directory.
+ * One call reads the documents, parses them, renders every page in
+ * memory, reads the demo and only then replaces the output directory,
+ * so a document with a broken structure never leaves a partial site
+ * behind. The build is deterministic, needs no network access and
+ * writes nothing outside its output directory.
  */
 
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
-import { FEATURES_INDEX_PATH, featurePath, LANDING_PATH, SCRIPT_PATH, STYLESHEET_PATH } from './layout.mjs';
+import { readDemo } from './demo.mjs';
+import { readExplain } from './explain.mjs';
+import { parseHopByHop, readHopByHopSources } from './hop-by-hop.mjs';
+import { FEATURES_INDEX_PATH, featurePath, hopPath, HOPS_ALL_PATH, HOPS_INDEX_PATH, LANDING_PATH, SCRIPT_PATH, STYLESHEET_PATH } from './layout.mjs';
 import { renderFeature } from './pages/feature.mjs';
 import { renderFeaturesIndex } from './pages/features-index.mjs';
+import { renderHop } from './pages/hop.mjs';
+import { renderHopsAll } from './pages/hops-all.mjs';
+import { renderHopsIndex } from './pages/hops-index.mjs';
 import { renderLanding } from './pages/landing.mjs';
 import { parseOnboarding } from './parse.mjs';
-import type { BuildOptions, BuildResult, SiteModel } from './types.mjs';
+import type { BuildOptions, BuildResult, HopByHopModel, SiteModel } from './types.mjs';
 
 /** The empty export `tsc` appends to a module without imports or exports. */
 const EMPTY_EXPORT = /^export \{\};?\s*$/m;
@@ -24,11 +31,16 @@ const EMPTY_EXPORT = /^export \{\};?\s*$/m;
 const MODULE_SYNTAX = /^\s*(?:import|export)\b/m;
 
 /** Renders every page of the site, keyed by output path relative to the site root. */
-export function renderSite(model: SiteModel): Map<string, string> {
+export function renderSite(model: SiteModel, hopByHop: HopByHopModel): Map<string, string> {
 	const pages = new Map<string, string>();
 	pages.set(LANDING_PATH, renderLanding(model));
 	pages.set(FEATURES_INDEX_PATH, renderFeaturesIndex(model));
 	model.features.forEach((feature, index) => pages.set(featurePath(feature), renderFeature(model, index)));
+	pages.set(HOPS_INDEX_PATH, renderHopsIndex(hopByHop));
+	pages.set(HOPS_ALL_PATH, renderHopsAll(hopByHop));
+	for (const entry of hopByHop.hops) {
+		if (entry.written) pages.set(hopPath(entry.written), renderHop(hopByHop, entry.written));
+	}
 	return pages;
 }
 
@@ -70,22 +82,25 @@ function listFiles(directory: string): string[] {
 }
 
 /**
- * Builds the site. Throws `StructureError` when ONBOARDING.md does not
- * have the expected structure; in that case the output directory is
- * left as it was.
+ * Builds the site. Throws `StructureError` when ONBOARDING.md or a
+ * document of Hop by Hop does not have the expected structure; in that
+ * case the output directory is left as it was.
  */
 export function buildSite(options: BuildOptions): BuildResult {
 	const model = parseOnboarding(readFileSync(options.onboardingPath, 'utf8'));
-	const pages = renderSite(model);
+	const hopByHop = parseHopByHop(readHopByHopSources(options.hopByHopDir));
+	const pages = renderSite(model, hopByHop);
 	const script = toClassicScript(readFileSync(options.clientScriptPath, 'utf8'));
+	const demo = readDemo(options);
+	const explain = readExplain(options);
 
 	resetOutputDirectory(options.outDir);
 	cpSync(options.assetsDir, options.outDir, { recursive: true });
 	writeFileSync(join(options.outDir, SCRIPT_PATH), script);
-	for (const [path, html] of pages) {
+	for (const [path, text] of [...pages, ...demo, ...explain]) {
 		const target = join(options.outDir, path);
 		mkdirSync(dirname(target), { recursive: true });
-		writeFileSync(target, html);
+		writeFileSync(target, text);
 	}
 	return { pages: [...pages.keys()], files: listFiles(options.outDir) };
 }

@@ -11,7 +11,7 @@
 <main>
 <h1>hhhop demo engine: test page</h1>
 <p>Every block below is a <code>&lt;hhhop-demo&gt;</code> element. It loads the scenario its <code>src</code> names and plays it.</p>
-<p><a href="stage.html">The sample scenario in the stage layout</a>, which fills the window.</p>
+<p><a href="stage.html">The stage</a> fills the window and shows the scenario its address names, such as <a href="stage.html?scenario=files">stage.html?scenario=files</a>; without a name, the first of its catalogue.</p>
 
 <h2>The sample scenario</h2>
 <hhhop-demo src="../scenarios/sample.json">This presentation needs JavaScript.</hhhop-demo>
@@ -39,6 +39,13 @@
 
 <h2>The scenario of several files, as a tutorial</h2>
 <hhhop-demo src="../scenarios/files.json" tutor>This presentation needs JavaScript.</hhhop-demo>
+
+<h2>The steps as a list</h2>
+<p>With the attribute <code>steps="list"</code> the steps are a list to tick off, to the left of the panes in a window wide enough, in place of the buttons and the trail. A step taken returns to itself; a step that can come next takes it.</p>
+<hhhop-demo src="../scenarios/sample.json" steps="list">This presentation needs JavaScript.</hhhop-demo>
+
+<h2>The scenario of several files with its steps as a list, as a tutorial</h2>
+<hhhop-demo src="../scenarios/files.json" steps="list" tutor>This presentation needs JavaScript.</hhhop-demo>
 
 <h2>A scenario that cannot be loaded</h2>
 <hhhop-demo src="../scenarios/missing.json">This presentation needs JavaScript.</hhhop-demo>

@@ -1,0 +1,10 @@
+{
+	"format": "hhhop-demo-catalogue/1",
+	"scenarios": [
+		{ "id": "sample", "title": "A cart in four steps", "src": "sample.json" },
+		{ "id": "files", "title": "A cart in several files", "src": "files.json" },
+		{ "id": "removal", "title": "Taking a limit back", "src": "removal.json" },
+		{ "id": "workshop", "title": "A workshop with a waiting list", "src": "workshop.json" },
+		{ "id": "order", "title": "An order with states and events", "src": "order.json" }
+	]
+}

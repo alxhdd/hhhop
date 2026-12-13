@@ -185,6 +185,20 @@ test('parseInline handles code, bold, italic, links and the fence cell', () => {
 	assert.deepStrictEqual(parseInline('` ```fence``` `'), [{ t: 'fence block', c: 'ic' }]);
 });
 
+test('parseInline reads a code span delimited by a longer run of backticks', () => {
+	assert.deepStrictEqual(parseInline('starts with `` ``` `` and ends'), [
+		{ t: 'starts with ', c: '' },
+		{ t: '```', c: 'ic' },
+		{ t: ' and ends', c: '' },
+	]);
+	assert.deepStrictEqual(parseInline("`if ```Date.now() < 1``` `."), [
+		{ t: 'if ```Date.now() < 1``` ', c: 'ic' },
+		{ t: '.', c: '' },
+	]);
+	assert.deepStrictEqual(parseInline('**`` a`b `` c**'), [{ t: 'a`b', c: 'ic' }, { t: ' c', c: 'b' }]);
+	assert.deepStrictEqual(parseInline('a ` b'), [{ t: 'a ` b', c: '' }]);
+});
+
 test('parseBlocks reads lists with continuation lines and tables', () => {
 	const blocks = parseBlocks(['- one', '  more', '- two', '', '| A | B |', '|---|---|', '| `x` | y |', '', '---', '', 'para', 'graph'], 'test');
 	assert.deepStrictEqual(blocks, [

@@ -1,6 +1,7 @@
 /**
- * Copy that is not in ONBOARDING.md: landing page text, labels and
- * links. Everything else on the site comes from the parsed document.
+ * Copy that is not in ONBOARDING.md or in Hop by Hop: landing page
+ * text, labels and links. Everything else on the site comes from the
+ * parsed documents.
  *
  * The name is always lowercase: `hhhop`.
  */
@@ -22,7 +23,10 @@ export const SHARED = {
 	homeLabel: 'hhhop home',
 	navLabel: 'Main',
 	navSpecification: 'Specification',
+	navHopByHop: 'Hop by Hop',
 	navFeatures: 'Features',
+	navDemo: 'Demo',
+	navExplainer: 'Explainer',
 	navOverview: 'Overview',
 	navGitHub: 'GitHub',
 	footerName: 'hhhop',
@@ -170,4 +174,43 @@ export const FEATURE_PAGE = {
 	previous: 'Previous: ',
 	next: 'Next: ',
 	bandHeading: 'The full rules are in the specification.',
+} as const;
+
+/** Copy of the Hop by Hop pages: the contents, the hop page and the one-page view. */
+export const HOP_BY_HOP = {
+	contentsTitle: 'Hop by Hop · hhhop',
+	eyebrow: 'the specification, in reading order',
+	/** Part of the form's title shown in the accent colour. */
+	headingAccent: 'Hop by Hop',
+	/** The progress note reads `<W> of <N> hops are written.` */
+	progressOf: ' of ',
+	progressEnd: ' hops are written. ',
+	allLink: 'Everything written so far, on one page',
+	stageLabel: 'Stage ',
+	hopLabel: 'Hop ',
+	/** A stage's range reads `Stage II · hops 4–10`. */
+	hopsRange: 'hops ',
+	pending: 'not written yet',
+	referenceHeading: 'Reference',
+
+	titleSuffix: ' · Hop by Hop · hhhop',
+	/** The back link reads `All <N> hops`. */
+	backStart: 'All ',
+	backEnd: ' hops',
+	/** The head line reads `Stage I · A first contract · hop 2 of 27`. */
+	positionHop: 'hop ',
+	positionOf: ' of ',
+	menuLabel: 'Stages and hops',
+	/** Opens the line that names the specification sections a section comes from. */
+	sourcePrefix: 'spec v1.2 ',
+	stepsLabel: 'Previous and next hop',
+	previous: 'Previous: ',
+	next: 'Next: ',
+
+	allTitle: 'Hop by Hop on one page · hhhop',
+	allHeading: 'Hop by Hop on one page',
+	allLede: 'Every hop written so far, one after another, for searching and for print.',
+	allHopsLabel: 'Hops on this page',
+
+	bandHeading: 'Hop by Hop follows the specification. The specification decides.',
 } as const;

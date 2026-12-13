@@ -1,0 +1,258 @@
+{
+	"format": "hhhop-demo/1",
+	"id": "order",
+	"title": "An order with states and events",
+	"panes": [
+		{ "id": "spec", "title": "order.hhhop", "language": "hhhop", "side": "source" },
+		{ "id": "events", "title": "events.hhhop", "language": "hhhop", "side": "source" },
+		{ "id": "code", "title": "order.ts", "language": "ts", "side": "derived" },
+		{ "id": "bus", "title": "events.ts", "language": "ts", "side": "derived" }
+	],
+	"marks": {
+		"guess": { "label": "Guessed by the AI" }
+	},
+	"start": "prose",
+	"steps": {
+		"prose": {
+			"name": "Start",
+			"description": "Two sentences of prose and three bare operations. How the code keeps track of the order, and what a call at the wrong moment does, are guesses of the implementor.",
+			"diffs": {
+				"spec": [
+					{ "op": "insert", "after": null, "lines": [
+						{ "id": "order", "text": "component Order" },
+						{ "id": "order.flow", "text": "\t~ An order is paid first and shipped afterwards." },
+						{ "id": "order.until", "text": "\t~ It can be cancelled until it is shipped." },
+						"",
+						{ "id": "id", "text": "\treadonly id string" },
+						"",
+						{ "id": "pay", "text": "\top pay()" },
+						{ "id": "ship", "text": "\top ship()" },
+						{ "id": "cancel", "text": "\top cancel()" }
+					] }
+				],
+				"code": [
+					{ "op": "insert", "after": null, "lines": [
+						{ "id": "ts.class", "text": "export class Order {", "from": ["order"] },
+						{ "id": "ts.state", "text": "\tprivate state = 'new'", "marks": ["guess"] },
+						"",
+						{ "text": "\tpublic constructor(", "from": ["id"] },
+						{ "text": "\t\tpublic readonly id: string,", "from": ["id"] },
+						"\t) {}",
+						"",
+						{ "id": "ts.pay", "text": "\tpublic pay(): void {", "from": ["pay"] },
+						{ "id": "ts.pay.set", "text": "\t\tthis.state = 'paid'", "marks": ["guess"] },
+						"\t}",
+						"",
+						{ "id": "ts.ship", "text": "\tpublic ship(): void {", "from": ["ship"] },
+						{ "id": "ts.ship.guard", "text": "\t\tif (this.state !== 'paid') return", "marks": ["guess"], "from": ["order.flow"] },
+						{ "id": "ts.ship.set", "text": "\t\tthis.state = 'shipped'", "marks": ["guess"] },
+						"\t}",
+						"",
+						{ "id": "ts.cancel", "text": "\tpublic cancel(): void {", "from": ["cancel"] },
+						{ "id": "ts.cancel.guard", "text": "\t\tif (this.state === 'shipped') return", "marks": ["guess"], "from": ["order.until"] },
+						{ "id": "ts.cancel.set", "text": "\t\tthis.state = 'cancelled'", "marks": ["guess"] },
+						"\t}",
+						"}"
+					] }
+				]
+			},
+			"next": ["states"]
+		},
+		"states": {
+			"name": "Declare the states",
+			"description": "A states: section lists the states of an order and the changes allowed between them. The code gets a type in place of loose strings.",
+			"diffs": {
+				"spec": [
+					{ "op": "insert", "after": "order.until", "note": "One more sentence of prose says where an order starts.", "lines": [
+						{ "id": "order.new", "text": "\t~ A new order is a draft." }
+					] },
+					{ "op": "insert", "before": "id", "note": "The section names every state and every change that is allowed. A chain writes two transitions in one line.", "lines": [
+						{ "id": "states", "text": "\tstates:" },
+						{ "id": "states.main", "text": "\t\tdraft -> paid -> shipped" },
+						{ "id": "states.draft", "text": "\t\tdraft -> cancelled" },
+						{ "id": "states.paid", "text": "\t\tpaid -> cancelled" },
+						""
+					] }
+				],
+				"code": [
+					{ "op": "insert", "before": "ts.class", "note": "Four states become the four members of a type: a misspelt state no longer compiles.", "lines": [
+						{ "text": "type State =", "from": ["states"] },
+						{ "text": "\t| 'draft'", "from": ["states.main", "states.draft"] },
+						{ "text": "\t| 'paid'", "from": ["states.main", "states.paid"] },
+						{ "text": "\t| 'shipped'", "from": ["states.main"] },
+						{ "text": "\t| 'cancelled'", "from": ["states.draft", "states.paid"] },
+						""
+					] },
+					{ "op": "set", "line": "ts.state", "text": "\tprivate state: State = 'draft'", "marks": [], "from": ["order.new"], "note": "The first state comes from the new sentence, so this line is no longer a guess." }
+				]
+			},
+			"next": ["transitions"]
+		},
+		"transitions": {
+			"name": "Place the transitions",
+			"description": "Each operation says which state it leads to. Three assignments of the code stop being guesses.",
+			"diffs": {
+				"spec": [
+					{ "op": "insert", "after": "pay", "note": "Each operation gets a body that names the state it leads to.", "lines": [
+						{ "id": "pay.steps", "text": "\t\tsteps:" },
+						{ "id": "pay.to", "text": "\t\t\ttransition to paid" },
+						""
+					] },
+					{ "op": "insert", "after": "ship", "lines": [
+						{ "id": "ship.steps", "text": "\t\tsteps:" },
+						{ "id": "ship.to", "text": "\t\t\ttransition to shipped" },
+						""
+					] },
+					{ "op": "insert", "after": "cancel", "lines": [
+						{ "id": "cancel.steps", "text": "\t\tsteps:" },
+						{ "id": "cancel.to", "text": "\t\t\ttransition to cancelled" }
+					] }
+				],
+				"code": [
+					{ "op": "set", "line": "ts.pay.set", "marks": [], "from": ["pay.to"], "note": "The code already had the three assignments. Now each of them follows from a line of the specification." },
+					{ "op": "set", "line": "ts.ship.set", "marks": [], "from": ["ship.to"] },
+					{ "op": "set", "line": "ts.cancel.set", "marks": [], "from": ["cancel.to"] }
+				]
+			},
+			"next": ["refusals"]
+		},
+		"refusals": {
+			"name": "Refuse the wrong moment",
+			"description": "What a call at the wrong moment does was a guess: ship and cancel did nothing, and pay did not even check. Now every operation returns an error, and no guess is left.",
+			"diffs": {
+				"spec": [
+					{ "op": "set", "line": "pay", "replace": { "find": "()", "with": "() -> void on fail WrongState" }, "note": "The header of every operation names the error it may return." },
+					{ "op": "set", "line": "ship", "replace": { "find": "()", "with": "() -> void on fail WrongState" } },
+					{ "op": "set", "line": "cancel", "replace": { "find": "()", "with": "() -> void on fail WrongState" } },
+					{ "op": "insert", "before": "pay.to", "note": "Each body says when: before it changes the state, it checks the state the order is in.", "lines": [
+						{ "id": "pay.if", "text": "\t\t\tif the order is not a draft -> fail with WrongState" }
+					] },
+					{ "op": "insert", "before": "ship.to", "lines": [
+						{ "id": "ship.if", "text": "\t\t\tif the order is not paid -> fail with WrongState" }
+					] },
+					{ "op": "insert", "before": "cancel.to", "lines": [
+						{ "id": "cancel.if", "text": "\t\t\tif the order is shipped or cancelled -> fail with WrongState" }
+					] },
+					{ "op": "insert", "before": null, "note": "The error is declared once, with what it means.", "lines": [
+						"",
+						{ "id": "wrong", "text": "error WrongState" },
+						{ "id": "wrong.when", "text": "\t~ the order is not in a state the operation allows" }
+					] }
+				],
+				"code": [
+					{ "op": "insert", "after": null, "note": "A returned error is a result the caller has to check: either a success or the failure.", "lines": [
+						{ "text": "type Result<T, E> =", "from": ["pay", "ship", "cancel"] },
+						"\t| { ok: true; value: T }",
+						"\t| { ok: false; error: E }",
+						{ "text": "type Outcome = Result<void, 'WrongState'>", "from": ["pay", "ship", "cancel"] },
+						"",
+						"const DONE: Outcome = { ok: true, value: undefined }",
+						{ "text": "const REFUSED: Outcome = { ok: false, error: 'WrongState' }", "from": ["wrong"] },
+						""
+					] },
+					{ "op": "set", "line": "ts.pay", "replace": { "find": "void", "with": "Outcome" }, "note": "pay had no check at all, because nothing in the prose asked for one. It gets it now." },
+					{ "op": "insert", "after": "ts.pay", "lines": [
+						{ "text": "\t\tif (this.state !== 'draft') return REFUSED", "from": ["pay.if"] }
+					] },
+					{ "op": "insert", "after": "ts.pay.set", "lines": [
+						{ "text": "\t\treturn DONE", "from": ["pay"] }
+					] },
+					{ "op": "set", "line": "ts.ship", "replace": { "find": "void", "with": "Outcome" }, "note": "The checks ship and cancel had were guesses that did nothing without a word. They return the error now, and cancel refuses a cancelled order too." },
+					{ "op": "set", "line": "ts.ship.guard", "replace": { "find": "return", "with": "return REFUSED" }, "marks": [], "from": ["ship.if"] },
+					{ "op": "insert", "after": "ts.ship.set", "lines": [
+						{ "text": "\t\treturn DONE", "from": ["ship"] }
+					] },
+					{ "op": "set", "line": "ts.cancel", "replace": { "find": "void", "with": "Outcome" } },
+					{ "op": "set", "line": "ts.cancel.guard", "replace": { "find": "return", "with": "return REFUSED" }, "marks": [], "from": ["cancel.if"] },
+					{ "op": "insert", "after": "ts.cancel.guard", "lines": [
+						{ "text": "\t\tif (this.state === 'cancelled') return REFUSED", "from": ["cancel.if"] }
+					] },
+					{ "op": "insert", "after": "ts.cancel.set", "lines": [
+						{ "text": "\t\treturn DONE", "from": ["cancel"] }
+					] }
+				]
+			},
+			"next": ["events"]
+		},
+		"events": {
+			"name": "Announce every change",
+			"description": "A second file declares a bus, a channel and three events, and each operation emits one. One guess comes back, in plain sight: the specification names the bus and does not say what it is.",
+			"diffs": {
+				"events": [
+					{ "op": "insert", "after": null, "note": "A bus is a broker, and a channel is a queue on it. Listeners get every event of the channel in an envelope.", "lines": [
+						{ "id": "bus", "text": "bus AppBus" },
+						"",
+						{ "id": "channel", "text": "channel orderEvents Envelope over AppBus" },
+						{ "id": "delivery", "text": "\tdelivery: best-effort" },
+						{ "id": "delivery.how", "text": "\t\t~ a failed publish is logged and never fails the operation" },
+						"",
+						{ "id": "envelope", "text": "struct Envelope" },
+						{ "id": "envelope.at", "text": "\tsentAt instant" }
+					] },
+					{ "op": "insert", "before": null, "note": "Three events travel on the channel. Each carries the id of its order.", "lines": [
+						"",
+						{ "id": "ev.paid", "text": "event OrderPaid string via orderEvents" },
+						{ "id": "ev.shipped", "text": "event OrderShipped string via orderEvents" },
+						{ "id": "ev.cancelled", "text": "event OrderCancelled string via orderEvents" }
+					] }
+				],
+				"spec": [
+					{ "op": "insert", "after": "pay.to", "note": "Each operation emits its event once the state has changed: the steps of a body are in order.", "lines": [
+						{ "id": "pay.emit", "text": "\t\t\temit OrderPaid(id)" }
+					] },
+					{ "op": "insert", "after": "ship.to", "lines": [
+						{ "id": "ship.emit", "text": "\t\t\temit OrderShipped(id)" }
+					] },
+					{ "op": "insert", "after": "cancel.to", "lines": [
+						{ "id": "cancel.emit", "text": "\t\t\temit OrderCancelled(id)" }
+					] }
+				],
+				"bus": [
+					{ "op": "insert", "after": null, "note": "The specification does not say what kind of broker AppBus is. The implementor took an emitter inside the process: a guess, and marked as one.", "lines": [
+						"import { EventEmitter } from 'node:events'",
+						"",
+						{ "id": "ts.bus", "text": "export const appBus = new EventEmitter()", "marks": ["guess"], "from": ["bus"] }
+					] },
+					{ "op": "insert", "before": null, "note": "The envelope and the three events become types.", "lines": [
+						"",
+						{ "text": "export interface Envelope {", "from": ["envelope"] },
+						{ "text": "\tsentAt: Date", "from": ["envelope.at"] },
+						"}",
+						"",
+						{ "text": "export type OrderEvent =", "from": ["channel"] },
+						{ "text": "\t| 'OrderPaid'", "from": ["ev.paid"] },
+						{ "text": "\t| 'OrderShipped'", "from": ["ev.shipped"] },
+						{ "text": "\t| 'OrderCancelled'", "from": ["ev.cancelled"] }
+					] },
+					{ "op": "insert", "before": null, "note": "One line about delivery becomes the try and the catch: a listener that throws is logged and does not fail the operation.", "lines": [
+						"",
+						{ "text": "export function emit(event: OrderEvent, id: string): void {", "from": ["channel"] },
+						{ "text": "\tconst envelope: Envelope = { sentAt: new Date() }", "from": ["envelope"] },
+						{ "text": "\ttry {", "from": ["delivery"] },
+						{ "text": "\t\tappBus.emit(event, id, envelope)", "from": ["channel"] },
+						{ "text": "\t} catch (error) {", "from": ["delivery"] },
+						{ "text": "\t\tconsole.error(error)", "from": ["delivery.how"] },
+						"\t}",
+						"}"
+					] }
+				],
+				"code": [
+					{ "op": "insert", "after": null, "note": "The order emits each event right after the assignment, as the steps say.", "lines": [
+						"import { emit } from './events'",
+						""
+					] },
+					{ "op": "insert", "after": "ts.pay.set", "lines": [
+						{ "text": "\t\temit('OrderPaid', this.id)", "from": ["pay.emit"] }
+					] },
+					{ "op": "insert", "after": "ts.ship.set", "lines": [
+						{ "text": "\t\temit('OrderShipped', this.id)", "from": ["ship.emit"] }
+					] },
+					{ "op": "insert", "after": "ts.cancel.set", "lines": [
+						{ "text": "\t\temit('OrderCancelled', this.id)", "from": ["cancel.emit"] }
+					] }
+				]
+			},
+			"next": []
+		}
+	}
+}

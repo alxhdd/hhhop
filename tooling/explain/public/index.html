@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>hhhop explainer: test page</title>
+<link rel="stylesheet" href="explain.css">
+<script type="module" src="../dist/src/page.mjs"></script>
+</head>
+<body>
+<main>
+<h1>hhhop explainer: test page</h1>
+<p>The block below is a <code>&lt;hhhop-explain&gt;</code> element. Write or paste hhhop into the field, up to 100 lines, and point at a line: the line is repeated next to the field, with a note for each of its fragments.</p>
+<p>With the attribute <code>param</code> the element takes its source from the address of the page: <a href="?code=struct+Item%0A%09id+ItemId%0A%09amount+integer+%3D+1%0A%09%09min+1%0A%09note+string%3F+%7E+shown+on+the+receipt">this page with a struct in its address</a>, <a href="index.html">this page with the source written in it</a>.</p>
+
+<hhhop-explain param><pre>reference lang TypeScript
+
+// One harness serves one run of the agent.
+
+type CallId string
+	nonEmpty
+
+struct ToolSpec
+	name ToolName
+	inputSchema JsonText
+		~ A JSON Schema that describes the object of arguments.
+	tags string[]?
+	retries integer = 3
+	limits Dict&lt;CallId, ItemAmount&gt;
+
+enum Decision string
+	allow
+	deny
+	askUser ask the user first
+
+variant Outcome
+	success string
+	unknownTool
+	failed ToolFailure | string
+
+error InvalidInput
+	hint string
+
+const CALL_TIMEOUT duration = 30s
+
+interface ToolRegistry
+	~ The set of tools, fixed for the time of a run.
+	op describe() -&gt; ToolSpec[]
+		guarantees read-only
+		guarantees:
+			~ Every available name occurs exactly once.
+	op prepare(request ToolCall, strict bool = false) -&gt; Invocation on fail InvalidInput | InvalidBatch
+		requires:
+			~ request.name occurs in describe().
+
+class ToolHarness
+	state history Dict&lt;CallId, Entry&gt;
+	op tools() -&gt; ToolSpec[]
+		steps:
+			return ToolRegistry.describe()
+</pre></hhhop-explain>
+</main>
+</body>
+</html>

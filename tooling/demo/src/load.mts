@@ -1,14 +1,14 @@
 /**
- * Loading a scenario over the network: fetch the document, read it as
- * JSON, check it.
+ * Loading a document over the network: fetch it, read it as JSON and,
+ * for a scenario, check it.
  */
 
 import { parseScenario } from './scenario.mjs';
 import type { LoadOptions, Scenario } from './types.mjs';
 
 /**
- * Thrown when a scenario document cannot be fetched or is not JSON. A
- * document that is JSON but not a valid scenario gives `ScenarioError`.
+ * Thrown when a document cannot be fetched or is not JSON. A document
+ * that is JSON but not a valid scenario gives `ScenarioError`.
  */
 export class LoadError extends Error {
 	/** Address of the document. */
@@ -28,11 +28,10 @@ function reasonOf(error: unknown): string {
 }
 
 /**
- * Fetches the scenario document at `url` and returns it checked.
- * Throws `LoadError` when the document cannot be fetched or is not
- * JSON, and `ScenarioError` when it is not a valid scenario.
+ * Fetches the document at `url` and returns it as parsed JSON. Throws
+ * `LoadError` when the document cannot be fetched or is not JSON.
  */
-export async function loadScenario(url: string | URL, options: LoadOptions = {}): Promise<Scenario> {
+export async function fetchDocument(url: string | URL, options: LoadOptions = {}): Promise<unknown> {
 	const address = String(url);
 	const fetcher = options.fetch ?? fetch;
 	let response: Response;
@@ -44,11 +43,18 @@ export async function loadScenario(url: string | URL, options: LoadOptions = {})
 	if (!response.ok) {
 		throw new LoadError(address, `the server answered ${response.status}${response.statusText ? ` ${response.statusText}` : ''}`);
 	}
-	let body: unknown;
 	try {
-		body = await response.json();
+		return await response.json();
 	} catch (error) {
 		throw new LoadError(address, `the document is not JSON: ${reasonOf(error)}`, error);
 	}
-	return parseScenario(body);
+}
+
+/**
+ * Fetches the scenario document at `url` and returns it checked.
+ * Throws `LoadError` when the document cannot be fetched or is not
+ * JSON, and `ScenarioError` when it is not a valid scenario.
+ */
+export async function loadScenario(url: string | URL, options: LoadOptions = {}): Promise<Scenario> {
+	return parseScenario(await fetchDocument(url, options));
 }

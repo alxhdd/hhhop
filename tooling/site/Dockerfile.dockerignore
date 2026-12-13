@@ -1,7 +1,15 @@
 # The build context is the repository root. Send only what the image is built
-# from: ONBOARDING.md and this package, without its local build output.
+# from: ONBOARDING.md, the Hop by Hop directory, the sources, the stylesheet
+# and the scenarios of the demo engine, the sources and the stylesheet of the
+# explainer, and this package, without its local build output.
 *
 !ONBOARDING.md
+!spec/hop-by-hop
+!tooling/demo/src
+!tooling/demo/public/demo.css
+!tooling/demo/scenarios
+!tooling/explain/src
+!tooling/explain/public/explain.css
 !tooling/site
 tooling/site/node_modules
 tooling/site/dist

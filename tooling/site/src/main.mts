@@ -3,9 +3,10 @@
  *
  * Usage: `npm run build` (or `node dist/src/main.mjs`).
  *
- * Reads the repository's `ONBOARDING.md` and writes the site to
+ * Reads the repository's `ONBOARDING.md`, `spec/hop-by-hop/` and the
+ * demo engine in `tooling/demo/`, and writes the site to
  * `tooling/site/dist/site/`. Exits with a non-zero code and a message
- * naming the offending feature when the document does not have the
+ * naming the offending place when a document does not have the
  * expected structure.
  */
 
@@ -26,14 +27,19 @@ function main(): void {
 	try {
 		const result = buildSite({
 			onboardingPath: join(REPO_ROOT, 'ONBOARDING.md'),
+			hopByHopDir: join(REPO_ROOT, 'spec', 'hop-by-hop'),
 			outDir,
 			assetsDir: join(PACKAGE_ROOT, 'assets'),
 			clientScriptPath: join(PACKAGE_ROOT, 'dist', 'src', 'client', 'site.mjs'),
+			demoDir: join(REPO_ROOT, 'tooling', 'demo'),
+			demoModulesDir: join(PACKAGE_ROOT, 'dist', 'demo'),
+			explainDir: join(REPO_ROOT, 'tooling', 'explain'),
+			explainModulesDir: join(PACKAGE_ROOT, 'dist', 'explain'),
 		});
 		console.log(`wrote ${result.pages.length} pages (${result.files.length} files) to ${relative(process.cwd(), outDir) || '.'}`);
 	} catch (error) {
 		if (!(error instanceof StructureError)) throw error;
-		console.error(`ONBOARDING.md does not have the expected structure: ${error.message}`);
+		console.error(`${error.document} does not have the expected structure: ${error.message}`);
 		process.exitCode = 1;
 	}
 }

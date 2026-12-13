@@ -551,12 +551,12 @@ th.marker {
 	min-height: 24px;
 }
 
-.t1 { padding-left: 2ch; }
-.t2 { padding-left: 4ch; }
-.t3 { padding-left: 6ch; }
-.t4 { padding-left: 8ch; }
-.t5 { padding-left: 10ch; }
-.t6 { padding-left: 12ch; }
+.t1 { padding-left: 4ch; }
+.t2 { padding-left: 8ch; }
+.t3 { padding-left: 12ch; }
+.t4 { padding-left: 16ch; }
+.t5 { padding-left: 20ch; }
+.t6 { padding-left: 24ch; }
 
 .ln .k { color: var(--syn-decl); font-weight: 500; }
 .ln .k2 { color: var(--syn-section); font-weight: 500; }
@@ -1022,4 +1022,333 @@ th.marker {
 
 .step-next {
 	margin-left: auto;
+}
+
+/* ---------- hop by hop: contents ---------- */
+
+.promise {
+	font-size: var(--size-small);
+	color: var(--text-2);
+}
+
+.hop-cards {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+	gap: 16px;
+}
+
+.hop-card {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	min-width: 0;
+	padding: 18px 20px;
+	background: var(--surface-spec);
+	border: 1px solid var(--edge);
+	border-radius: var(--radius-panel);
+	scroll-margin-top: 16px;
+}
+
+.hop-card h3 {
+	font-size: 19px;
+	line-height: 1.25;
+	font-weight: 600;
+}
+
+.hop-card h3 a {
+	display: block;
+	color: var(--text);
+	text-decoration: none;
+}
+
+.hop-card h3 a:hover {
+	color: var(--accent);
+}
+
+/* The hop's number, on a line of its own above the title. */
+.hop-number {
+	display: block;
+	margin-bottom: 6px;
+	font-family: var(--font-mono);
+	font-size: 13px;
+	font-weight: 400;
+	letter-spacing: 0;
+	color: var(--text-3);
+}
+
+.hop-sections {
+	display: flex;
+	flex-direction: column;
+	padding: 0;
+	list-style: none;
+	font-size: var(--size-small);
+	color: var(--text-2);
+}
+
+.hop-sections li {
+	padding: 4px 0;
+	scroll-margin-top: 16px;
+}
+
+.hop-sections a {
+	color: var(--text-2);
+	text-decoration: none;
+}
+
+.hop-sections a:hover {
+	color: var(--text-hover);
+}
+
+.sec-no {
+	margin-right: 0.4em;
+	font-family: var(--font-mono);
+	font-size: 0.8em;
+	font-weight: 400;
+	letter-spacing: 0;
+	color: var(--text-3);
+}
+
+/* A hop that is not written yet: listed, never a link. */
+.hop-card-pending {
+	background: none;
+	border-style: dashed;
+}
+
+.hop-card-pending h3,
+.hop-card-pending .hop-sections {
+	color: var(--text-3);
+}
+
+.pending-note {
+	font-family: var(--font-mono);
+	font-size: 13px;
+	color: var(--text-3);
+}
+
+.step-pending,
+.step-pending:hover {
+	border-style: dashed;
+	border-color: var(--edge);
+	color: var(--text-3);
+}
+
+/* ---------- hop by hop: the text of a hop ---------- */
+
+/* The menu of stages and hops sits above the text; on a wide window it moves
+   to the left of it and stays in view. */
+.hop-page {
+	display: flex;
+	flex-direction: column;
+	gap: 32px;
+	padding-top: 24px;
+	padding-bottom: 72px;
+}
+
+.hop-menu {
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+	font-size: var(--size-small);
+}
+
+.hop-menu ul {
+	display: flex;
+	flex-direction: column;
+	padding: 0;
+	list-style: none;
+}
+
+.menu-stage {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+
+.menu-stage-title a {
+	display: block;
+	padding: 4px 0;
+	color: var(--text);
+	font-weight: 600;
+	line-height: 1.3;
+	text-decoration: none;
+}
+
+.menu-stage-title a:hover {
+	color: var(--accent);
+}
+
+.menu-stage-number {
+	display: block;
+	font-family: var(--font-mono);
+	font-size: 12px;
+	font-weight: 400;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	color: var(--text-3);
+}
+
+/* On a narrow window only the current stage lists its hops. */
+.menu-stage:not(.menu-current) > ul {
+	display: none;
+}
+
+.menu-hop,
+.menu-sections a {
+	display: block;
+	border-left: 2px solid var(--hairline);
+	color: var(--text-2);
+	line-height: 1.35;
+	text-decoration: none;
+}
+
+.menu-hop {
+	padding: 6px 12px;
+}
+
+a.menu-hop:hover,
+.menu-sections a:hover {
+	color: var(--text-hover);
+}
+
+.menu-hop[aria-current] {
+	border-left-color: var(--accent);
+	color: var(--text-hover);
+	font-weight: 600;
+}
+
+.menu-pending {
+	color: var(--text-3);
+}
+
+/* The sections of the current hop, under its name and on the same marker line. */
+.menu-sections a {
+	padding: 4px 12px 4px 28px;
+	border-left-color: var(--accent);
+	font-size: 14px;
+}
+
+.hop-main {
+	display: flex;
+	flex-direction: column;
+	gap: 32px;
+	min-width: 0;
+}
+
+.hop-text {
+	display: flex;
+	flex-direction: column;
+	gap: 48px;
+	min-width: 0;
+}
+
+.hop-intro {
+	font-size: var(--size-lede);
+	line-height: 1.5;
+}
+
+.hop-section {
+	scroll-margin-top: 24px;
+}
+
+.hop-section > h2,
+.hop-section > h3 {
+	font-size: 26px;
+	line-height: 1.2;
+	font-weight: 700;
+	letter-spacing: -0.02em;
+	color: var(--text);
+}
+
+.hop-section > .panel,
+.hop-section > .callout {
+	max-width: var(--prose);
+}
+
+/* A keyword in the first column of a table stays in one piece on a narrow
+   window; the column widens to hold it. */
+.hop-section td:first-child code {
+	white-space: nowrap;
+}
+
+/* Which sections of the specification a section's text comes from. */
+.source {
+	margin-top: -8px;
+	font-family: var(--font-mono);
+	font-size: 13px;
+	color: var(--text-3);
+}
+
+/* A pointer to a later section, or an invalid example: set apart from the
+   normative text around it. */
+.callout {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	padding: 14px 18px;
+	background: var(--surface-spec);
+	border-left: 2px solid var(--accent);
+	border-radius: 0 var(--radius-panel) var(--radius-panel) 0;
+	font-size: var(--size-small);
+	color: var(--text-2);
+}
+
+.callout > p:first-child > strong:first-child {
+	font-family: var(--font-mono);
+	font-size: 13px;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	color: var(--accent);
+}
+
+.callout-invalid {
+	border-left-color: var(--syn-marker);
+}
+
+.callout-invalid > p:first-child > strong:first-child {
+	color: var(--syn-marker);
+}
+
+/* An address such as §14.3. Pending: its section is not written yet and the
+   link leads to the contents. */
+.ref {
+	white-space: nowrap;
+}
+
+.ref-pending {
+	color: var(--text-3);
+	text-decoration-style: dotted;
+}
+
+.hop-whole {
+	display: flex;
+	flex-direction: column;
+	gap: 36px;
+	padding-top: 48px;
+	padding-bottom: 56px;
+}
+
+@media (min-width: 1100px) {
+	.hop-page {
+		display: grid;
+		grid-template-columns: 280px minmax(0, 1fr);
+		gap: 0 56px;
+		align-items: start;
+		padding-top: 0;
+	}
+
+	.hop-menu {
+		position: sticky;
+		top: 0;
+		max-height: 100vh;
+		padding: 24px 12px 24px 0;
+		overflow-y: auto;
+	}
+
+	.menu-stage:not(.menu-current) > ul {
+		display: flex;
+	}
+
+	.hop-main {
+		padding-top: 40px;
+	}
 }

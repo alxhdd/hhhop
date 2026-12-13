@@ -1,5 +1,87 @@
 # Changelog — @hhhop/site
 
+## 0.7.0 — 2026-12-13
+
+The demo and the explainer: the stage of the `@hhhop/demo` engine and
+the `<hhhop-explain>` element of `@hhhop/explain` are parts of the
+site, and the header leads to them and to Hop by Hop.
+
+- New page `/demo/`: nothing but the stage, which fills the window. The
+  address names the scenario to show, as in `/demo/?scenario=files`;
+  the visitor can choose another from the menu of the stage and set
+  the pace, the text size and the animations.
+- New page `/explain/`: a short introduction and the explainer with a
+  sample of hhhop to start from. A link may carry other source in its
+  address, as in `/explain/?code=…`. The build writes the stylesheet
+  of the package and its modules beside the page; the typefaces come
+  from `demo/fonts.css`.
+- The header of every page gains `Hop by Hop`, `Demo` and `Explainer`;
+  `Hop by Hop` is marked on the pages of Hop by Hop.
+- Beside the page the build writes what the stage loads, taken from
+  `tooling/demo/` as it is: the stylesheet of the engine, its modules
+  and the scenarios with their catalogue. `assets/demo/fonts.css`
+  gives the page the typefaces of the site.
+- The site compiles both packages itself, from `tooling/demo/src/`
+  (`tsconfig.demo.json`, into `dist/demo/`) and `tooling/explain/src/`
+  (`tsconfig.explain.json`, into `dist/explain/`), so the build needs
+  neither their own builds nor their dependencies. The modules are served
+  as `.js` with their imports rewritten: nginx sends `.mjs` as a
+  download, and a browser refuses such a module.
+- The Content-Security-Policy gains `connect-src 'self'`: the stage
+  fetches its scenarios, which are files of the site.
+- `BuildOptions` gains the required `demoDir`, `demoModulesDir`,
+  `explainDir` and `explainModulesDir`.
+- The image's build context now includes the sources, the stylesheet
+  and the scenarios of the engine, and the sources and the stylesheet
+  of the explainer.
+
+## 0.6.1 — 2026-12-13
+
+- Inline code follows the CommonMark rule: a span opens with a run of
+  backticks and closes with a run of the same length, so text can show
+  a triple backtick (`` ``` ``) and a code span can hold one.
+
+## 0.6.0 — 2026-12-13
+
+A menu beside the hop, and wider indentation in code.
+
+- A hop page has a menu of stages and hops on its left; the current hop
+  lists its sections there. The menu replaces the stage tabs, the row
+  of hops and the section list that stood beside the text. On a narrow
+  window it sits above the text and only the current stage lists its
+  hops.
+- One level of indentation in a code panel is four characters wide
+  instead of two, on every page of the site.
+
+## 0.5.0 — 2026-12-13
+
+Hop by Hop: the site renders the form of the specification kept in
+`spec/hop-by-hop/`.
+
+- New pages under `/hop-by-hop/`: the contents with every stage, hop
+  and section; one page per written hop; and one page with every
+  written hop, for searching and for print. No page of the site links
+  to them yet.
+- An address such as `§14.3` in a hop becomes a link: to the section
+  when its hop is written, otherwise to the hop's entry in the
+  contents, marked as pending. An address the plan does not list ends
+  the build.
+- The hop files are read as a strict subset of markdown: `# Hop N —
+  Title`, `## N.M Title`, paragraphs, flat lists, tables, code fences
+  tagged `hhhop`, `ts` or `go`, and block quotes that open with
+  **Ahead:** or **Invalid example**. Anything else ends the build with
+  the file and the place named.
+- `README.md`, `PLAN.md` and the hop files are checked against each
+  other: hop titles, section numbers and section titles must agree.
+- `BuildOptions` gains the required `hopByHopDir`, and `renderSite`
+  takes the Hop by Hop model as its second argument.
+- `StructureError` carries the `document` it is about; the build's
+  message names it instead of always naming ONBOARDING.md.
+- `renderSegs`, `renderList`, `renderTable`, `renderBlock` and
+  `renderBlocks` accept a text renderer, which the hop pages use to
+  turn addresses into links.
+- The image's build context now includes `spec/hop-by-hop/`.
+
 ## 0.4.0 — 2026-12-07
 
 The statistics count visits from browsers, not every request.

@@ -9,7 +9,7 @@
  * structure the site is generated from.
  */
 
-import type { Block, Feature, FeatureDraft, Group, Heading, Seg, SiteModel } from './types.mjs';
+import type { Block, Feature, FeatureDraft, Group, Heading, InlineRun, Seg, SiteModel } from './types.mjs';
 
 /** Heading that closes the features region and opens its own section. */
 const HEADING_ALSO = '# Also in the language';
@@ -26,9 +26,14 @@ const KEYWORD_MAX_LENGTH = 26;
 const KEYWORD_COUNT = 4;
 
 const LINK = /\[([^\]]+)\]\([^)]*\)/g;
-const INLINE_SPLIT = /(\*\*.+?\*\*|`[^`]+`|\*[^*]+\*)/;
+/**
+ * One inline run: bold, a code span or italic. A code span is a run of
+ * backticks, the content, and a run of the same length (the CommonMark
+ * rule), so the content may hold backtick runs of any other length.
+ */
+const INLINE_RUN = /\*\*.+?\*\*|(?<!`)(`+)(?!`).+?(?<!`)\1(?!`)|\*[^*]+\*/g;
 /** One inline code span; used to split the inside of a bold run. */
-const INLINE_CODE = /(`[^`]+`)/;
+const INLINE_CODE = /(?<!`)(`+)(?!`).+?(?<!`)\1(?!`)/g;
 const FEATURE_HEADING = /^(\d+)\. (.*)$/;
 const FIRST_SENTENCE = /^(.+?[.?!:])(\s|$)/;
 /** Line prefixes that end a paragraph. */
@@ -36,13 +41,45 @@ const PARAGRAPH_STOPS = ['```', '- ', '|', '#', '>'];
 /** Fence tags of a feature, mapped to the model field they fill. */
 const FENCE_FIELDS: Readonly<Record<string, 'spec' | 'ts' | 'go'>> = { hhhop: 'spec', ts: 'ts', go: 'go' };
 
-/** Raised when ONBOARDING.md does not have the structure the site is generated from. */
+/** Name of the document a `StructureError` is about unless it says otherwise. */
+const ONBOARDING_NAME = 'ONBOARDING.md';
+
+/** Raised when a source document does not have the structure the site is generated from. */
 export class StructureError extends Error {
+	/** The document, or directory of documents, the error is about. */
+	public readonly document: string;
+
 	/** Creates the error with a message that names the offending place. */
-	public constructor(message: string) {
+	public constructor(message: string, document: string = ONBOARDING_NAME) {
 		super(message);
 		this.name = 'StructureError';
+		this.document = document;
 	}
+}
+
+/** Splits a text into the matches of `pattern` and the stretches between them, in source order. */
+function splitRuns(text: string, pattern: RegExp): InlineRun[] {
+	const runs: InlineRun[] = [];
+	let last = 0;
+	for (const match of text.matchAll(pattern)) {
+		if (match.index > last) runs.push({ text: text.slice(last, match.index), matched: false });
+		runs.push({ text: match[0], matched: true });
+		last = match.index + match[0].length;
+	}
+	if (last < text.length) runs.push({ text: text.slice(last), matched: false });
+	return runs;
+}
+
+/**
+ * Returns the content of a code span: its backtick runs removed, and one
+ * space on each side when both sides have one and the content is more
+ * than spaces.
+ */
+function codeSpanText(span: string): string {
+	const ticks = /^`+/.exec(span)![0].length;
+	const inner = span.slice(ticks, -ticks);
+	const padded = inner.startsWith(' ') && inner.endsWith(' ') && inner.trim() !== '';
+	return padded ? inner.slice(1, -1) : inner;
 }
 
 /**
@@ -53,20 +90,17 @@ export class StructureError extends Error {
 export function parseInline(text: string): Seg[] {
 	const source = text.replace(LINK, '$1').replaceAll('` ```fence``` `', '`fence block`');
 	const out: Seg[] = [];
-	for (const part of source.split(INLINE_SPLIT)) {
-		if (part === '') continue;
-		if (part.startsWith('**')) {
-			for (const piece of part.slice(2, -2).split(INLINE_CODE)) {
-				if (piece === '') continue;
-				if (INLINE_CODE.test(piece)) out.push({ t: piece.slice(1, -1), c: 'ic' });
-				else out.push({ t: piece, c: 'b' });
+	for (const run of splitRuns(source, INLINE_RUN)) {
+		if (!run.matched) {
+			out.push({ t: run.text, c: '' });
+		} else if (run.text.startsWith('**')) {
+			for (const piece of splitRuns(run.text.slice(2, -2), INLINE_CODE)) {
+				out.push(piece.matched ? { t: codeSpanText(piece.text), c: 'ic' } : { t: piece.text, c: 'b' });
 			}
-		} else if (part.startsWith('`')) {
-			out.push({ t: part.slice(1, -1), c: 'ic' });
-		} else if (part.startsWith('*') && part.length > 2) {
-			out.push({ t: part.slice(1, -1), c: 'em' });
+		} else if (run.text.startsWith('`')) {
+			out.push({ t: codeSpanText(run.text), c: 'ic' });
 		} else {
-			out.push({ t: part, c: '' });
+			out.push({ t: run.text.slice(1, -1), c: 'em' });
 		}
 	}
 	return out;

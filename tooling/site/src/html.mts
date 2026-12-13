@@ -1,13 +1,14 @@
 /**
  * HTML building blocks shared by the page templates: escaping, prose
  * blocks, tables and code panels. HTML is written as strings; every
- * piece of text that comes from ONBOARDING.md goes through `escapeText`
- * or `escapeAttr`.
+ * piece of text that comes from a source document goes through
+ * `escapeText` or `escapeAttr`, or through a text renderer that escapes
+ * it while adding links.
  */
 
 import { highlight } from './highlight.mjs';
 import { plainText } from './parse.mjs';
-import type { Block, CodeLine, CopySeg, PanelOptions, Seg, TableBlock, TableOptions } from './types.mjs';
+import type { Block, CodeLine, CopySeg, PanelOptions, Seg, TableBlock, TableOptions, TextRenderer } from './types.mjs';
 
 /** Deepest indentation rendered; deeper lines share this depth. */
 const MAX_INDENT = 6;
@@ -27,12 +28,15 @@ export function pad2(n: number): string {
 	return String(n).padStart(2, '0');
 }
 
-/** Renders styled segments as inline HTML. */
-export function renderSegs(segs: readonly CopySeg[]): string {
+/**
+ * Renders styled segments as inline HTML. Code is always escaped as it
+ * stands; the text of the other segments goes through `renderText`.
+ */
+export function renderSegs(segs: readonly CopySeg[], renderText: TextRenderer = escapeText): string {
 	return segs.map((seg) => {
-		const text = escapeText(seg.t);
-		if (seg.c === 'ic') return `<code>${text}</code>`;
-		if (seg.c === 'm') return `<code class="marker">${text}</code>`;
+		if (seg.c === 'ic') return `<code>${escapeText(seg.t)}</code>`;
+		if (seg.c === 'm') return `<code class="marker">${escapeText(seg.t)}</code>`;
+		const text = renderText(seg.t);
 		if (seg.c === 'b') return `<strong>${text}</strong>`;
 		if (seg.c === 'em') return `<em>${text}</em>`;
 		return text;
@@ -40,18 +44,19 @@ export function renderSegs(segs: readonly CopySeg[]): string {
 }
 
 /** Renders a bulleted list. */
-export function renderList(items: readonly (readonly Seg[])[]): string {
-	return `<ul>\n${items.map((item) => `<li>${renderSegs(item)}</li>`).join('\n')}\n</ul>`;
+export function renderList(items: readonly (readonly Seg[])[], renderText: TextRenderer = escapeText): string {
+	return `<ul>\n${items.map((item) => `<li>${renderSegs(item, renderText)}</li>`).join('\n')}\n</ul>`;
 }
 
 /** Renders a table with a header row inside its own scrolling wrapper. */
 export function renderTable(table: TableBlock, options: TableOptions = {}): string {
-	const head = table.head.map((cell) => `<th scope="col">${renderSegs(cell)}</th>`).join('');
+	const renderText = options.renderText ?? escapeText;
+	const head = table.head.map((cell) => `<th scope="col">${renderSegs(cell, renderText)}</th>`).join('');
 	const rows = table.rows.map((row) => {
 		const cells = row.map((cell, index) => (
 			index === 0 && options.markerColumn
 				? `<th scope="row" class="marker">${escapeText(plainText(cell))}</th>`
-				: `<td>${renderSegs(cell)}</td>`
+				: `<td>${renderSegs(cell, renderText)}</td>`
 		));
 		return `<tr>${cells.join('')}</tr>`;
 	});
@@ -62,10 +67,10 @@ export function renderTable(table: TableBlock, options: TableOptions = {}): stri
 }
 
 /** Renders one block of prose; a code block becomes a captionless specification panel. */
-export function renderBlock(block: Block): string {
-	if (block.kind === 'p') return `<p>${renderSegs(block.segs)}</p>`;
-	if (block.kind === 'list') return renderList(block.items);
-	if (block.kind === 'table') return renderTable(block);
+export function renderBlock(block: Block, renderText: TextRenderer = escapeText): string {
+	if (block.kind === 'p') return `<p>${renderSegs(block.segs, renderText)}</p>`;
+	if (block.kind === 'list') return renderList(block.items, renderText);
+	if (block.kind === 'table') return renderTable(block, { renderText });
 	const language = block.lang === 'ts' || block.lang === 'go' ? block.lang : 'hhhop';
 	return renderPanel({
 		variant: language === 'hhhop' ? 'spec' : 'impl',
@@ -75,8 +80,8 @@ export function renderBlock(block: Block): string {
 }
 
 /** Renders prose blocks one after another. */
-export function renderBlocks(blocks: readonly Block[]): string {
-	return blocks.map(renderBlock).join('\n');
+export function renderBlocks(blocks: readonly Block[], renderText: TextRenderer = escapeText): string {
+	return blocks.map((block) => renderBlock(block, renderText)).join('\n');
 }
 
 /** Renders highlighted code lines: one block element per source line, indentation as a class. */

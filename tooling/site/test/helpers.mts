@@ -10,6 +10,16 @@ export const PACKAGE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..
 export const REPO_ROOT = resolve(PACKAGE_ROOT, '..', '..');
 /** The repository's current ONBOARDING.md. */
 export const LIVE_ONBOARDING = join(REPO_ROOT, 'ONBOARDING.md');
+/** The repository's current Hop by Hop directory. */
+export const LIVE_HOP_BY_HOP = join(REPO_ROOT, 'spec', 'hop-by-hop');
+/** The repository's `@hhhop/demo` package. */
+export const LIVE_DEMO = join(REPO_ROOT, 'tooling', 'demo');
+/** The modules of the demo engine, as the site's `tsconfig.demo.json` compiles them. */
+export const DEMO_MODULES_DIR = join(PACKAGE_ROOT, 'dist', 'demo');
+/** The repository's `@hhhop/explain` package. */
+export const LIVE_EXPLAIN = join(REPO_ROOT, 'tooling', 'explain');
+/** The modules of the explainer, as the site's `tsconfig.explain.json` compiles them. */
+export const EXPLAIN_MODULES_DIR = join(PACKAGE_ROOT, 'dist', 'explain');
 
 /** Reads a file of `test/fixtures` as text. */
 export function readFixture(name: string): string {

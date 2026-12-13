@@ -1,0 +1,10 @@
+{
+	"extends": "./tsconfig.json",
+	"compilerOptions": {
+		"rootDir": "../explain/src",
+		"outDir": "dist/explain",
+		"declaration": false,
+		"types": []
+	},
+	"include": ["../explain/src/**/*.mts"]
+}

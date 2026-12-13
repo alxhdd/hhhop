@@ -1,0 +1,302 @@
+{
+	"format": "hhhop-demo/1",
+	"id": "workshop",
+	"title": "A workshop with a waiting list",
+	"panes": [
+		{ "id": "spec", "title": "workshop.hhhop", "language": "hhhop" },
+		{ "id": "code", "title": "workshop.ts", "language": "ts" },
+		{ "id": "tests", "title": "workshop.test.ts", "language": "ts" }
+	],
+	"start": "signup",
+	"steps": {
+		"signup": {
+			"name": "Take registrations",
+			"description": "Ada signs up for a workshop. The class records her ID, but what happens if she clicks twice?",
+			"diffs": {
+				"spec": [
+					{ "op": "insert", "after": null, "lines": [
+						{ "id": "class", "text": "class Workshop" },
+						"\t~ Manages registrations for one workshop.",
+						{ "id": "seats", "text": "\tstate seated string[]" },
+						"",
+						{ "id": "join", "text": "\top join(id string)" },
+						"\t\tsteps:",
+						{ "id": "seat", "text": "\t\t\tappend id to seated" }
+					] }
+				],
+				"code": [
+					{ "op": "insert", "after": null, "lines": [
+						{ "text": "export class Workshop {", "from": ["class"] },
+						{ "id": "ts.seats", "text": "\tprivate seated: string[] = []", "from": ["seats"] },
+						"",
+						{ "id": "ts.join", "text": "\tjoin(id: string): void {", "from": ["join"] },
+						{ "id": "ts.seat", "text": "\t\tthis.seated.push(id)", "from": ["seat"] },
+						"\t}",
+						{ "id": "ts.end", "text": "}" }
+					] }
+				]
+			},
+			"next": ["retry"]
+		},
+		"retry": {
+			"name": "Handle a second click",
+			"description": "Ada can retry the same request without taking a second seat.",
+			"diffs": {
+				"spec": [
+					{ "op": "insert", "after": "seats", "note": "The invariant applies to every operation we add from here on.", "lines": [
+						"",
+						"\tinvariants:",
+						{ "id": "unique", "text": "\t\t~ Each ID occurs at most once in seated." }
+					] },
+					{ "op": "insert", "before": "seat", "note": "Check for a repeat before changing the list.", "lines": [
+						{ "id": "repeat", "text": "\t\t\tif id is in seated -> return" }
+					] }
+				],
+				"code": [
+					{ "op": "insert", "before": "ts.seat", "note": "An early return keeps Ada in her original position.", "lines": [
+						{ "id": "ts.repeat", "text": "\t\tif (this.seated.includes(id)) return", "from": ["repeat", "unique"] }
+					] }
+				]
+			},
+			"next": ["capacity"]
+		},
+		"capacity": {
+			"name": "Set a seat limit",
+			"description": "The room has one seat. Ben gets false when he tries to join, while Ada still gets true on a retry.",
+			"diffs": {
+				"spec": [
+					{ "op": "insert", "after": null, "lines": [
+						{ "id": "invalid", "text": "error InvalidCapacity" },
+						""
+					] },
+					{ "op": "insert", "after": "unique", "note": "The organizer sets the capacity once, when creating the workshop.", "lines": [
+						{ "id": "bound", "text": "\t\t~ The number seated never exceeds capacity." },
+						"",
+						{ "id": "init", "text": "\tinit(capacity integer)" },
+						"\t\tsteps:",
+						{ "id": "positive", "text": "\t\t\tif capacity < 1 -> throw InvalidCapacity" }
+					] },
+					{ "op": "insert", "before": "seats", "lines": [
+						{ "id": "capacity", "text": "\tstate capacity integer" }
+					] },
+					{ "op": "set", "line": "join", "text": "\top join(id string) -> bool", "note": "The result tells the caller whether they have a seat." },
+					{ "op": "set", "line": "repeat", "text": "\t\t\tif id is in seated -> return true" },
+					{ "op": "insert", "before": "seat", "lines": [
+						{ "id": "full", "text": "\t\t\tif seated is full -> return false" }
+					] },
+					{ "op": "insert", "after": "seat", "lines": [
+						{ "id": "success", "text": "\t\t\treturn true" }
+					] }
+				],
+				"code": [
+					{ "op": "insert", "after": null, "lines": [
+						{ "text": "export class InvalidCapacity extends RangeError {}", "from": ["invalid"] },
+						""
+					] },
+					{ "op": "insert", "before": "ts.join", "note": "TypeScript accepts fractions as numbers, so the constructor checks both the type constraint and the lower bound.", "lines": [
+						{ "text": "\tconstructor(private readonly capacity: number) {", "from": ["init", "capacity"] },
+						{ "text": "\t\tif (!Number.isInteger(capacity) || capacity < 1) {", "from": ["init", "positive"] },
+						{ "text": "\t\t\tthrow new InvalidCapacity()", "from": ["invalid", "positive"] },
+						"\t\t}",
+						"\t}",
+						""
+					] },
+					{ "op": "set", "line": "ts.join", "replace": { "find": "void", "with": "boolean" } },
+					{ "op": "set", "line": "ts.repeat", "replace": { "find": "return", "with": "return true" } },
+					{ "op": "insert", "before": "ts.seat", "note": "Order matters here. Checking capacity first would turn Ada's retry into a rejection.", "lines": [
+						{ "id": "ts.full", "text": "\t\tif (this.seated.length >= this.capacity) return false", "from": ["full", "bound"] }
+					] },
+					{ "op": "insert", "after": "ts.seat", "lines": [
+						{ "id": "ts.success", "text": "\t\treturn true", "from": ["success"] }
+					] }
+				]
+			},
+			"next": ["queue"]
+		},
+		"queue": {
+			"name": "Open a waiting list",
+			"description": "Ben now gets a place in line. If Cy joins next, a retry from Ben must keep him ahead of Cy.",
+			"diffs": {
+				"spec": [
+					{ "op": "insert", "after": null, "note": "Give each possible placement a name.", "lines": [
+						{ "id": "placement", "text": "enum Placement string" },
+						{ "id": "confirmed", "text": "\tconfirmed" },
+						{ "id": "waiting", "text": "\twaiting" },
+						""
+					] },
+					{ "op": "insert", "after": "seats", "lines": [
+						{ "id": "queue", "text": "\tstate queue string[]" }
+					] },
+					{ "op": "set", "line": "unique", "text": "\t\t~ Each ID occurs at most once across both lists.", "note": "The same ID cannot hold a seat and a place in line." },
+					{ "op": "set", "line": "join", "replace": { "find": "bool", "with": "Placement" } },
+					{ "op": "set", "line": "repeat", "replace": { "find": "true", "with": "Placement.confirmed" } },
+					{ "op": "set", "line": "full", "text": "\t\t\tif seated is full", "note": "Only a new arrival goes to the back of the queue." },
+					{ "op": "insert", "after": "full", "lines": [
+						{ "id": "enqueue", "text": "\t\t\t\tif id is absent from queue -> append id to queue" },
+						{ "id": "wait", "text": "\t\t\t\treturn Placement.waiting" }
+					] },
+					{ "op": "set", "line": "success", "replace": { "find": "true", "with": "Placement.confirmed" } }
+				],
+				"code": [
+					{ "op": "insert", "after": null, "note": "The two string literals give callers the same choices as the enum.", "lines": [
+						{ "text": "export type Placement = 'confirmed' | 'waiting'", "from": ["placement", "confirmed", "waiting"] },
+						""
+					] },
+					{ "op": "insert", "after": "ts.seats", "lines": [
+						{ "text": "\tprivate queue: string[] = []", "from": ["queue"] }
+					] },
+					{ "op": "set", "line": "ts.join", "replace": { "find": "boolean", "with": "Placement" } },
+					{ "op": "set", "line": "ts.repeat", "replace": { "find": "true", "with": "'confirmed'" } },
+					{ "op": "set", "line": "ts.full", "replace": { "find": "return false", "with": "{" } },
+					{ "op": "insert", "after": "ts.full", "note": "Ben and Cy both get 'waiting'. A second call from Ben leaves the queue unchanged.", "lines": [
+						{ "text": "\t\t\tif (!this.queue.includes(id)) this.queue.push(id)", "from": ["enqueue", "unique"] },
+						{ "text": "\t\t\treturn 'waiting'", "from": ["wait"] },
+						"\t\t}"
+					] },
+					{ "op": "set", "line": "ts.success", "replace": { "find": "true", "with": "'confirmed'" } }
+				]
+			},
+			"next": ["cancel"]
+		},
+		"cancel": {
+			"name": "Pass on a free seat",
+			"description": "If Ada cancels, Ben gets her seat. If Ben cancels while waiting, Ada keeps hers.",
+			"diffs": {
+				"spec": [
+					{ "op": "insert", "after": "bound", "note": "A spare seat and a waiting participant can never coexist between calls.", "lines": [
+						{ "id": "filled", "text": "\t\t~ If anyone is waiting, all seats are taken." }
+					] },
+					{ "op": "insert", "before": null, "note": "Cancel a place in line or release a seat. Only the second case can move someone into the room.", "lines": [
+						"",
+						{ "id": "cancel", "text": "\top cancel(id string)" },
+						"\t\tsteps:",
+						{ "id": "absent", "text": "\t\t\tif id is absent from seated" },
+						{ "id": "withdraw", "text": "\t\t\t\tremove id from queue if present" },
+						{ "id": "stop", "text": "\t\t\t\treturn" },
+						{ "id": "release", "text": "\t\t\tremove id from seated" },
+						{ "id": "promote", "text": "\t\t\tif queue is not empty -> move its first ID to seated" }
+					] }
+				],
+				"code": [
+					{ "op": "insert", "before": "ts.end", "note": "Filtering also handles an unknown ID. Repeating a cancellation has no effect.", "lines": [
+						"",
+						{ "text": "\tcancel(id: string): void {", "from": ["cancel"] },
+						{ "text": "\t\tconst index = this.seated.indexOf(id)", "from": ["absent"] },
+						{ "text": "\t\tif (index === -1) {", "from": ["absent"] },
+						{ "text": "\t\t\tthis.queue = this.queue.filter(x => x !== id)", "from": ["withdraw"] },
+						{ "text": "\t\t\treturn", "from": ["stop"] },
+						{ "id": "ts.branch", "text": "\t\t}" },
+						"\t}"
+					] },
+					{ "op": "insert", "after": "ts.branch", "note": "shift takes the oldest entry. An empty queue yields undefined and the seat stays free.", "lines": [
+						{ "text": "\t\tthis.seated.splice(index, 1)", "from": ["release"] },
+						{ "text": "\t\tconst next = this.queue.shift()", "from": ["promote"] },
+						{ "text": "\t\tif (next !== undefined) this.seated.push(next)", "from": ["promote", "filled"] }
+					] }
+				]
+			},
+			"next": ["roster"]
+		},
+		"roster": {
+			"name": "Read the guest list",
+			"description": "The organizer needs a list to print. Later cancellations should leave that copy intact.",
+			"diffs": {
+				"spec": [
+					{ "op": "insert", "before": null, "note": "A read-only operation can still return a different list after someone cancels.", "lines": [
+						"",
+						{ "id": "roster", "text": "\top roster() -> string[]" },
+						{ "id": "read", "text": "\t\tguarantees read-only:" },
+						{ "id": "copy", "text": "\t\t\t~ Return a copy of seated in seating order." }
+					] }
+				],
+				"code": [
+					{ "op": "insert", "before": "ts.end", "note": "The spread creates a fresh array. Editing the printed list cannot change who has a seat.", "lines": [
+						"",
+						{ "text": "\troster(): string[] {", "from": ["roster"] },
+						{ "text": "\t\treturn [...this.seated]", "from": ["copy", "read"] },
+						"\t}"
+					] }
+				]
+			},
+			"next": ["handover"]
+		},
+		"handover": {
+			"name": "Test who gets the seat",
+			"description": "Run the one-seat workshop from start to finish. Ben retries after Cy joins, then Ada cancels. Who gets in?",
+			"diffs": {
+				"spec": [
+					{ "op": "insert", "before": null, "note": "The example fixes the order of the calls and the result the organizer should see.", "lines": [
+						"",
+						"\texample:",
+						{ "id": "first", "text": "\t\tscenario FirstInLine" },
+						{ "id": "one", "text": "\t\t\t~ Start with one seat." },
+						{ "id": "ada", "text": "\t\t\t.join('Ada') -> 'confirmed'" },
+						{ "id": "again", "text": "\t\t\t.join('Ada') -> 'confirmed'" },
+						{ "id": "ben", "text": "\t\t\t.join('Ben') -> 'waiting'" },
+						{ "id": "cy", "text": "\t\t\t.join('Cy') -> 'waiting'" },
+						{ "id": "retry", "text": "\t\t\t.join('Ben') -> 'waiting'" },
+						{ "id": "leave", "text": "\t\t\t.cancel('Ada')" },
+						{ "id": "winner", "text": "\t\t\t.roster() -> ['Ben']" }
+					] }
+				],
+				"tests": [
+					{ "op": "insert", "after": null, "note": "Each call becomes a line in a separate test file. The last assertion checks the promotion without touching private state.", "lines": [
+						"import { strict as assert } from 'node:assert'",
+						"import { test } from 'node:test'",
+						"import { Workshop } from './workshop.js'",
+						"",
+						{ "text": "test('a retry keeps the original place in line', () => {", "from": ["first"] },
+						{ "text": "\tconst room = new Workshop(1)", "from": ["one"] },
+						{ "text": "\tassert.equal(room.join('Ada'), 'confirmed')", "from": ["ada"] },
+						{ "text": "\tassert.equal(room.join('Ada'), 'confirmed')", "from": ["again"] },
+						{ "text": "\tassert.equal(room.join('Ben'), 'waiting')", "from": ["ben"] },
+						{ "text": "\tassert.equal(room.join('Cy'), 'waiting')", "from": ["cy"] },
+						{ "text": "\tassert.equal(room.join('Ben'), 'waiting')", "from": ["retry"] },
+						{ "text": "\troom.cancel('Ada')", "from": ["leave"] },
+						{ "text": "\tassert.deepEqual(room.roster(), ['Ben'])", "from": ["winner"] },
+						"})"
+					] }
+				]
+			},
+			"next": ["withdrawal"]
+		},
+		"withdrawal": {
+			"name": "Test a withdrawal",
+			"description": "This time Ben leaves the queue before Ada gives up her seat. Cy should get it, and the original guest list should still show Ada.",
+			"diffs": {
+				"spec": [
+					{ "op": "insert", "before": null, "note": "Check the roster twice to catch a promotion that happens too early.", "lines": [
+						"",
+						{ "id": "second", "text": "\t\tscenario LeaveTheQueue" },
+						{ "id": "another", "text": "\t\t\t~ Start with one seat." },
+						{ "id": "a", "text": "\t\t\t.join('Ada')" },
+						{ "id": "b", "text": "\t\t\t.join('Ben')" },
+						{ "id": "c", "text": "\t\t\t.join('Cy')" },
+						{ "id": "drop", "text": "\t\t\t.cancel('Ben')" },
+						{ "id": "before", "text": "\t\t\t.roster() -> ['Ada']" },
+						{ "id": "free", "text": "\t\t\t.cancel('Ada')" },
+						{ "id": "after", "text": "\t\t\t.roster() -> ['Cy']" }
+					] }
+				],
+				"tests": [
+					{ "op": "insert", "before": null, "note": "The last assertion would fail if roster returned the internal array. Both examples now run against the same public methods.", "lines": [
+						"",
+						{ "text": "test('the first person still waiting gets in', () => {", "from": ["second"] },
+						{ "text": "\tconst room = new Workshop(1)", "from": ["another"] },
+						{ "text": "\troom.join('Ada')", "from": ["a"] },
+						{ "text": "\troom.join('Ben')", "from": ["b"] },
+						{ "text": "\troom.join('Cy')", "from": ["c"] },
+						{ "text": "\troom.cancel('Ben')", "from": ["drop"] },
+						{ "text": "\tconst printed = room.roster()", "from": ["before"] },
+						{ "text": "\tassert.deepEqual(printed, ['Ada'])", "from": ["before"] },
+						{ "text": "\troom.cancel('Ada')", "from": ["free"] },
+						{ "text": "\tassert.deepEqual(room.roster(), ['Cy'])", "from": ["after"] },
+						{ "text": "\tassert.deepEqual(printed, ['Ada'])", "from": ["copy", "before"] },
+						"})"
+					] }
+				]
+			},
+			"next": []
+		}
+	}
+}

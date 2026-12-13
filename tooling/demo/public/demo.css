@@ -53,9 +53,11 @@ a {
 	color: var(--accent);
 }
 
-/* The presentation */
+/* The presentation. Its text is as large as the stylesheet says times
+   --demo-text, 1 unless something around the presentation sets it. */
 
-hhhop-demo {
+hhhop-demo,
+hhhop-stage {
 	display: block;
 }
 
@@ -68,7 +70,7 @@ hhhop-demo {
 
 .demo-title {
 	margin: 0 0 16px;
-	font-size: 20px;
+	font-size: calc(20px * var(--demo-text, 1));
 	letter-spacing: 0;
 }
 
@@ -124,7 +126,7 @@ hhhop-demo {
 	border-bottom: 1px solid var(--hairline);
 	overflow: hidden;
 	color: var(--text-3);
-	font: 13px var(--font-mono);
+	font: calc(13px * var(--demo-text, 1)) var(--font-mono);
 }
 
 .demo-tab {
@@ -229,11 +231,11 @@ button.demo-tab:focus-visible {
 .demo-lines {
 	position: relative;
 	padding: 18px 0;
-	font: 13px/22px var(--font-mono);
+	font: calc(13px * var(--demo-text, 1))/calc(22px * var(--demo-text, 1)) var(--font-mono);
 }
 
 .demo-line {
-	min-height: 22px;
+	min-height: calc(22px * var(--demo-text, 1));
 	padding: 0 20px;
 	border-left: 3px solid transparent;
 	white-space: pre-wrap;
@@ -319,7 +321,7 @@ button.demo-tab:focus-visible {
 	border-radius: 8px;
 	background: var(--bg);
 	color: var(--text);
-	font: 15px/1.5 var(--font-sans);
+	font: calc(15px * var(--demo-text, 1))/1.5 var(--font-sans);
 	scroll-margin: 16px;
 }
 
@@ -351,13 +353,14 @@ button.demo-tab:focus-visible {
 .demo-note-progress {
 	margin-left: auto;
 	color: var(--text-3);
-	font-size: 13px;
+	font-size: calc(13px * var(--demo-text, 1));
 	font-variant-numeric: tabular-nums;
 }
 
 .demo-step {
 	margin: 0 0 20px;
 	max-width: 820px;
+	font-size: calc(1em * var(--demo-text, 1));
 }
 
 .demo-step-name {
@@ -399,7 +402,7 @@ button.demo-tab:focus-visible {
 	gap: 4px 24px;
 	min-height: 1.55em;
 	margin: 8px 0 0;
-	font-size: 15px;
+	font-size: calc(15px * var(--demo-text, 1));
 	font-variant-numeric: tabular-nums;
 }
 
@@ -424,7 +427,7 @@ button.demo-tab:focus-visible {
 	gap: 4px 24px;
 	margin: 4px 0 0;
 	color: var(--text-3);
-	font-size: 15px;
+	font-size: calc(15px * var(--demo-text, 1));
 	font-variant-numeric: tabular-nums;
 }
 
@@ -543,14 +546,123 @@ button.demo-tab:focus-visible {
 	outline-offset: 2px;
 }
 
-/* The name of a step is there for assistive technology only. */
-.demo-trail-label {
+/* The name of a step of the trail, and what the box of a task shows,
+   are there for assistive technology only. */
+.demo-trail-label,
+.demo-task-state {
 	position: absolute;
 	width: 1px;
 	height: 1px;
 	overflow: hidden;
 	clip-path: inset(50%);
 	white-space: nowrap;
+}
+
+/* The list of steps, `<hhhop-demo steps="list">`: every step of the
+   scenario as a task, in place of the buttons of the next steps and of
+   the trail. A step on the path is ticked off and the current one
+   stands out; a step that can come next has a box in the accent
+   colour, and one that can no longer be reached is struck through. */
+
+.demo[data-steps="list"] .demo-controls {
+	align-content: flex-start;
+}
+
+.demo-tasks {
+	flex: 0 0 100%;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.demo-tasks[hidden] {
+	display: none;
+}
+
+.demo-task {
+	position: relative;
+	display: block;
+	box-sizing: border-box;
+	width: 100%;
+	padding: 10px 10px 10px 38px;
+	border: 0;
+	border-radius: 4px;
+	background: none;
+	color: var(--text-3);
+	font: calc(15px * var(--demo-text, 1))/1.4 var(--font-sans);
+	text-align: left;
+}
+
+.demo-task::before {
+	content: "";
+	position: absolute;
+	top: 12px;
+	left: 10px;
+	box-sizing: border-box;
+	width: 16px;
+	height: 16px;
+	border: 2px solid var(--text-3);
+	border-radius: 3px;
+}
+
+.demo-task-item[data-status="taken"] .demo-task {
+	color: var(--text-2);
+}
+
+.demo-task-item[data-status="current"] .demo-task {
+	background: rgba(94, 230, 193, 0.12);
+	color: var(--text);
+	font-weight: 600;
+}
+
+.demo-task-item[data-status="taken"] .demo-task::before,
+.demo-task-item[data-status="current"] .demo-task::before {
+	border-color: var(--accent);
+	background: var(--accent);
+}
+
+/* The tick. */
+.demo-task-item[data-status="taken"] .demo-task::after,
+.demo-task-item[data-status="current"] .demo-task::after {
+	content: "";
+	position: absolute;
+	top: 14px;
+	left: 16px;
+	width: 4px;
+	height: 8px;
+	border: solid var(--on-accent);
+	border-width: 0 2px 2px 0;
+	transform: rotate(45deg);
+}
+
+.demo-task-item[data-status="skipped"] .demo-task {
+	text-decoration: line-through;
+}
+
+.demo-task-item[data-status="skipped"] .demo-task::before {
+	border-color: var(--edge);
+}
+
+button.demo-task {
+	cursor: pointer;
+}
+
+.demo-task-item[data-status="ahead"] button.demo-task {
+	color: var(--text);
+}
+
+.demo-task-item[data-status="ahead"] button.demo-task::before {
+	border-color: var(--accent);
+}
+
+button.demo-task:hover {
+	background: var(--hairline);
+	color: var(--text);
+}
+
+button.demo-task:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
 }
 
 .demo-button {
@@ -560,7 +672,7 @@ button.demo-tab:focus-visible {
 	border-radius: 4px;
 	background: transparent;
 	color: var(--text);
-	font: 600 15px var(--font-sans);
+	font: 600 calc(15px * var(--demo-text, 1)) var(--font-sans);
 	cursor: pointer;
 }
 
@@ -611,26 +723,26 @@ hhhop-demo[layout="stage"] {
 }
 
 hhhop-demo[layout="stage"] .demo-title {
-	font-size: 26px;
+	font-size: calc(26px * var(--demo-text, 1));
 }
 
 hhhop-demo[layout="stage"] .demo-step {
 	max-width: 1000px;
-	font-size: 19px;
+	font-size: calc(19px * var(--demo-text, 1));
 }
 
 hhhop-demo[layout="stage"] .demo-count,
 hhhop-demo[layout="stage"] .demo-legend {
-	font-size: 16px;
+	font-size: calc(16px * var(--demo-text, 1));
 }
 
 hhhop-demo[layout="stage"] .demo-lines {
-	font-size: 15px;
-	line-height: 26px;
+	font-size: calc(15px * var(--demo-text, 1));
+	line-height: calc(26px * var(--demo-text, 1));
 }
 
 hhhop-demo[layout="stage"] .demo-line {
-	min-height: 26px;
+	min-height: calc(26px * var(--demo-text, 1));
 }
 
 @media (min-width: 901px) and (min-height: 561px) {
@@ -664,6 +776,338 @@ hhhop-demo[layout="stage"] .demo-line {
 		flex: 1;
 		min-height: 0;
 		overflow: auto;
+	}
+}
+
+/* The stage, `<hhhop-stage>`: a bar with the menu of scenarios and the
+   settings above the presentation. The menu shows the title of the
+   scenario on the stage and opens a list of them all; the presentation
+   keeps its own title for assistive technology only. A page with
+   something above the stage sets --demo-stage-offset to the height of
+   that. */
+
+.demo-stage-bar {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 16px;
+	padding: 16px 16px 0;
+}
+
+.demo-stage-nav {
+	min-width: 0;
+}
+
+.demo-stage-menu {
+	position: relative;
+	display: inline-block;
+	max-width: 100%;
+}
+
+.demo-stage-current {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	min-height: 44px;
+	color: var(--text);
+	font: 700 26px/1.15 var(--font-sans);
+	list-style: none;
+	cursor: pointer;
+}
+
+.demo-stage-current::-webkit-details-marker {
+	display: none;
+}
+
+.demo-stage-current::after {
+	content: '';
+	flex: none;
+	width: 8px;
+	height: 8px;
+	margin-top: -4px;
+	border: solid var(--text-3);
+	border-width: 0 2px 2px 0;
+	transform: rotate(45deg);
+}
+
+.demo-stage-menu[open] .demo-stage-current::after {
+	margin-top: 4px;
+	transform: rotate(225deg);
+}
+
+.demo-stage-current:hover::after {
+	border-color: var(--accent);
+}
+
+.demo-stage-current:focus-visible {
+	border-radius: 4px;
+	outline: 2px solid var(--accent);
+	outline-offset: 4px;
+}
+
+.demo-stage-scenarios {
+	position: absolute;
+	z-index: 10;
+	top: 100%;
+	left: 0;
+	box-sizing: border-box;
+	min-width: min(320px, calc(100vw - 32px));
+	margin: 4px 0 0;
+	padding: 6px;
+	border: 1px solid var(--edge);
+	border-radius: 6px;
+	background: var(--surface-code);
+	box-shadow: 0 12px 32px rgb(0 0 0 / 0.45);
+	list-style: none;
+}
+
+.demo-stage-scenario {
+	position: relative;
+	display: block;
+	padding: 10px 12px 10px 36px;
+	border-radius: 4px;
+	color: var(--text-2);
+	font: 15px/1.4 var(--font-sans);
+	text-decoration: none;
+}
+
+.demo-stage-scenario:hover,
+.demo-stage-scenario:focus-visible {
+	background: var(--hairline);
+	color: var(--text);
+}
+
+.demo-stage-scenario:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: -2px;
+}
+
+.demo-stage-scenario[aria-current] {
+	color: var(--text);
+	font-weight: 600;
+}
+
+.demo-stage-scenario[aria-current]::before {
+	content: '';
+	position: absolute;
+	top: 50%;
+	left: 15px;
+	width: 5px;
+	height: 10px;
+	border: solid var(--accent);
+	border-width: 0 2px 2px 0;
+	transform: translateY(-60%) rotate(45deg);
+}
+
+/* The settings: a button that opens a panel under its right end. A
+   setting with a few values shows them side by side, the chosen one
+   filled. */
+
+.demo-stage-settings {
+	position: relative;
+	flex: none;
+}
+
+.demo-stage-settings-button {
+	display: flex;
+	align-items: center;
+	box-sizing: border-box;
+	min-height: 44px;
+	padding: 0 18px;
+	border: 1px solid var(--edge);
+	border-radius: 4px;
+	color: var(--text);
+	font: 600 15px var(--font-sans);
+	list-style: none;
+	cursor: pointer;
+}
+
+.demo-stage-settings-button::-webkit-details-marker {
+	display: none;
+}
+
+.demo-stage-settings-button:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
+}
+
+.demo-stage-panel {
+	position: absolute;
+	z-index: 10;
+	top: 100%;
+	right: 0;
+	display: grid;
+	gap: 16px;
+	box-sizing: border-box;
+	width: min(320px, calc(100vw - 32px));
+	margin-top: 4px;
+	padding: 16px;
+	border: 1px solid var(--edge);
+	border-radius: 6px;
+	background: var(--surface-code);
+	box-shadow: 0 12px 32px rgb(0 0 0 / 0.45);
+	color: var(--text);
+	font: 15px/1.4 var(--font-sans);
+}
+
+.demo-stage-field {
+	min-width: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+.demo-stage-legend {
+	margin-bottom: 8px;
+	padding: 0;
+	color: var(--text-3);
+	font-size: 13px;
+}
+
+.demo-stage-options {
+	display: grid;
+	grid-auto-columns: 1fr;
+	grid-auto-flow: column;
+	gap: 6px;
+}
+
+.demo-stage-option {
+	position: relative;
+}
+
+.demo-stage-option .demo-stage-input {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	margin: 0;
+	opacity: 0;
+	cursor: pointer;
+}
+
+.demo-stage-option .demo-stage-value {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 40px;
+	border: 1px solid var(--edge);
+	border-radius: 4px;
+	color: var(--text-2);
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+}
+
+.demo-stage-option .demo-stage-input:checked + .demo-stage-value {
+	border-color: var(--accent);
+	background: var(--accent);
+	color: var(--on-accent);
+}
+
+.demo-stage-option .demo-stage-input:focus-visible + .demo-stage-value {
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
+}
+
+.demo-stage-check {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	min-height: 40px;
+	cursor: pointer;
+}
+
+.demo-stage-check .demo-stage-input {
+	width: 18px;
+	height: 18px;
+	margin: 0;
+	accent-color: var(--accent);
+}
+
+.demo-stage-reset {
+	justify-self: start;
+}
+
+.demo-stage-body > .demo-error {
+	margin: 16px;
+}
+
+.demo-stage-body .demo-title {
+	height: 0;
+	margin: 0;
+	overflow: hidden;
+}
+
+.demo-stage-body > hhhop-demo[layout="stage"] {
+	padding-top: 12px;
+}
+
+@media (min-width: 901px) and (min-height: 561px) {
+	hhhop-stage {
+		display: flex;
+		flex-direction: column;
+		height: calc(100dvh - var(--demo-stage-offset, 0px));
+	}
+
+	.demo-stage-bar {
+		padding: 24px 32px 0;
+	}
+
+	.demo-stage-body {
+		flex: 1;
+		min-height: 0;
+	}
+
+	.demo-stage-body > hhhop-demo[layout="stage"] {
+		height: 100%;
+	}
+
+	.demo-stage-body > .demo-error {
+		margin: 24px 32px;
+	}
+}
+
+/* In a window wide enough the list of steps stands to the left of the
+   step and the panes, and two sides fit beside it sooner. */
+
+@media (min-width: 1101px) {
+	.demo[data-steps="list"] {
+		display: grid;
+		grid-template-columns: 240px minmax(0, 1fr);
+		grid-template-rows: auto auto minmax(0, 1fr);
+		column-gap: 24px;
+	}
+
+	.demo[data-steps="list"] .demo-title {
+		grid-column: 1 / -1;
+	}
+
+	.demo[data-steps="list"] .demo-controls {
+		grid-area: 2 / 1 / span 2;
+		margin: 0;
+	}
+
+	.demo[data-steps="list"] .demo-step,
+	.demo[data-steps="list"] .demo-panes {
+		grid-column: 2;
+	}
+
+	.demo[data-steps="list"] .demo-panes {
+		grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr));
+	}
+
+	hhhop-demo[layout="stage"] .demo[data-steps="list"] {
+		grid-template-rows: auto auto minmax(0, 1fr);
+	}
+}
+
+/* In a narrower window the list stands above the step, its tasks side
+   by side as far as they fit. */
+
+@media (max-width: 1100px) {
+	.demo-tasks {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+		column-gap: 12px;
 	}
 }
 
@@ -767,42 +1211,45 @@ hhhop-demo[layout="stage"] .demo-line {
 	}
 }
 
-@media (prefers-reduced-motion: no-preference) {
-	.demo-line {
-		transition: opacity 120ms;
-	}
+/* Things move only in a presentation the view marks data-motion="on":
+   it does so unless motion is turned off for the presentation or, when
+   nothing is said about that, the visitor's system asks for reduced
+   motion. */
 
-	.demo-note {
-		animation: demo-appear calc(240ms / var(--demo-speed, 1)) ease-out backwards;
-	}
+.demo[data-motion="on"] .demo-line {
+	transition: opacity 120ms;
+}
 
-	button.demo-tab {
-		animation: demo-appear calc(240ms / var(--demo-speed, 1)) ease-out backwards;
-	}
+.demo[data-motion="on"] .demo-note {
+	animation: demo-appear calc(240ms / var(--demo-speed, 1)) ease-out backwards;
+}
 
-	.demo-side.is-working .demo-tabs::after {
-		animation: demo-run 900ms linear infinite;
-	}
+.demo[data-motion="on"] button.demo-tab {
+	animation: demo-appear calc(240ms / var(--demo-speed, 1)) ease-out backwards;
+}
 
-	.demo-side.is-working .demo-side-status::before {
-		animation: demo-pulse 450ms ease-in-out infinite;
-	}
+.demo[data-motion="on"] .demo-side.is-working .demo-tabs::after {
+	animation: demo-run 900ms linear infinite;
+}
 
-	.demo-line[data-marks~="guess"] {
-		animation: demo-waver 1.8s ease-in-out infinite alternate;
-	}
+.demo[data-motion="on"] .demo-side.is-working .demo-side-status::before {
+	animation: demo-pulse 450ms ease-in-out infinite;
+}
 
-	.demo-line.is-moved,
-	.demo-note.is-moved {
-		animation: demo-slide calc(320ms / var(--demo-speed, 1)) ease-out backwards;
-	}
+.demo[data-motion="on"] .demo-line[data-marks~="guess"] {
+	animation: demo-waver 1.8s ease-in-out infinite alternate;
+}
 
-	/* A guessed line that slides keeps wavering. */
-	.demo-line[data-marks~="guess"].is-moved {
-		animation: demo-slide calc(320ms / var(--demo-speed, 1)) ease-out backwards, demo-waver 1.8s ease-in-out infinite alternate;
-	}
+.demo[data-motion="on"] .demo-line.is-moved,
+.demo[data-motion="on"] .demo-note.is-moved {
+	animation: demo-slide calc(320ms / var(--demo-speed, 1)) ease-out backwards;
+}
 
-	hhhop-demo[layout="stage"] .demo-lines {
-		scroll-behavior: smooth;
-	}
+/* A guessed line that slides keeps wavering. */
+.demo[data-motion="on"] .demo-line[data-marks~="guess"].is-moved {
+	animation: demo-slide calc(320ms / var(--demo-speed, 1)) ease-out backwards, demo-waver 1.8s ease-in-out infinite alternate;
+}
+
+hhhop-demo[layout="stage"] .demo[data-motion="on"] .demo-lines {
+	scroll-behavior: smooth;
 }

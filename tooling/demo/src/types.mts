@@ -372,13 +372,47 @@ export interface ScenarioIssue {
 	path?: string[];
 }
 
-/** Options of `loadScenario`. */
+/** Format tag of this version of the catalogue document. */
+export type CatalogueFormat = 'hhhop-demo-catalogue/1';
+
+/** One scenario of a catalogue. */
+export interface CatalogueEntry {
+	/** Id of the scenario, the one its document carries; an address of the stage names the scenario by it. */
+	id: string;
+	/** Title of the scenario, the one its document carries. */
+	title: string;
+	/** Address of the scenario document, relative to the address of the catalogue. */
+	src: string;
+}
+
+/** A catalogue document, as loaded from JSON: the scenarios a stage offers. */
+export interface Catalogue {
+	/** Format tag; a document carrying any other value is rejected. */
+	format: CatalogueFormat;
+	/** The scenarios, in display order; the first one is shown when none is asked for. */
+	scenarios: CatalogueEntry[];
+}
+
+/** What a visitor has set on a stage; a setting the visitor has not touched is absent. */
+export interface StageSettings {
+	/** Pace of what a move shows, as a share of the usual one (see `ViewOptions.speed`). */
+	speed?: number;
+	/** Whether moves are shown in motion (see `ViewOptions.motion`). */
+	motion?: boolean;
+	/** Size of the text of a presentation, as a share of the usual one. */
+	text?: number;
+}
+
+/** Options of `loadScenario` and `loadCatalogue`. */
 export interface LoadOptions {
 	/** The function that fetches the document; the global `fetch` by default. */
 	fetch?: typeof fetch;
 	/** Signal that cancels the request. */
 	signal?: AbortSignal;
 }
+
+/** How the steps of a scenario are offered: `buttons` are the buttons of the next steps beside a trail of dots, `list` is a list of all steps to tick off. */
+export type StepsLayout = 'buttons' | 'list';
 
 /** How a presentation is shown. */
 export interface ViewOptions extends PlayOptions {
@@ -395,6 +429,19 @@ export interface ViewOptions extends PlayOptions {
 	 * as 10; anything that is not a number above zero counts as 1.
 	 */
 	speed?: number;
+	/**
+	 * Whether a move forward shows its changes in motion: the text
+	 * effects, the turns of the panes and the slides. Without the
+	 * option the presentation follows the visitor's system, which may
+	 * ask for reduced motion.
+	 */
+	motion?: boolean;
+	/**
+	 * How the steps are offered: as `buttons` above the panes, the
+	 * default, or as a `list` of all steps, where a step taken is
+	 * ticked off and one that can come next is a button.
+	 */
+	steps?: StepsLayout;
 }
 
 /** Options of `mount`. */

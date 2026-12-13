@@ -1,6 +1,8 @@
 # The build context is the repository root, not this directory: the generator
-# reads ONBOARDING.md from there. Dockerfile.dockerignore keeps the context down
-# to ONBOARDING.md and tooling/site/.
+# reads ONBOARDING.md, spec/hop-by-hop/, the demo engine in tooling/demo/ and
+# the explainer in tooling/explain/
+# from there. Dockerfile.dockerignore keeps the context down to those and
+# tooling/site/.
 
 # Build stage: installs the toolchain, runs the tests and builds the site into dist/site/.
 FROM node:24-alpine AS build
@@ -8,6 +10,12 @@ WORKDIR /repo/tooling/site
 COPY tooling/site/package.json tooling/site/package-lock.json ./
 RUN npm ci
 COPY ONBOARDING.md /repo/ONBOARDING.md
+COPY spec/hop-by-hop /repo/spec/hop-by-hop
+COPY tooling/demo/src /repo/tooling/demo/src
+COPY tooling/demo/public/demo.css /repo/tooling/demo/public/demo.css
+COPY tooling/demo/scenarios /repo/tooling/demo/scenarios
+COPY tooling/explain/src /repo/tooling/explain/src
+COPY tooling/explain/public/explain.css /repo/tooling/explain/public/explain.css
 COPY tooling/site ./
 RUN npm test && npm run build
 

@@ -1,0 +1,143 @@
+reference lang TypeScript
+
+// One harness serves one run of the agent.
+
+type CallId string
+	nonEmpty
+
+type ItemAmount integer
+	min 1
+	max 999 // the largest order so far
+
+type JsonText string
+	~ Text in the JSON format.
+
+struct ToolSpec
+	name ToolName
+	description string
+	inputSchema JsonText
+		~ A JSON Schema that describes the object of arguments.
+	tags string[]?
+	retries integer = 3
+	expectedVersion Version? ~ omit to skip the version check
+	limits Dict<CallId, ItemAmount>
+	password string
+		secret
+
+enum Decision string
+	allow
+	deny
+	askUser ask the user first
+
+enum Location string gdynia = 'Gdynia', london = 'London'
+
+variant Outcome
+	success string
+	unknownTool
+	failed ToolFailure | string
+
+error InvalidBatch
+	~ A repeated id within one turn.
+
+error InvalidInput
+	hint string
+		~ A hint that is safe to show to the model.
+
+const CALL_TIMEOUT duration = 30s
+const MAX_AMOUNT integer = 100
+
+const DEFAULT_CONFIG Config
+	{
+		"retries": 3
+	}
+
+interface ToolRegistry
+	~ The set of tools, fixed for the time of a run.
+	op describe() -> ToolSpec[]
+		guarantees read-only
+		guarantees:
+			~ Every available name occurs exactly once.
+	op prepare(request ToolCall, strict bool = false) -> Invocation on fail InvalidInput | InvalidBatch
+		requires:
+			~ request.name occurs in describe().
+		guarantees idempotency: ~ a second call changes nothing
+	op fill(&buffer Cell[], kept options Options, itemAmount, expectedVersion?) ~ the dictionary names two of the types
+
+class ToolHarness
+	~ Serves the complete calls of one answer of the model.
+	visibility: public
+	concurrency: serial
+		~ A batch that arrives during another one waits for it.
+	state history Dict<CallId, Entry>
+	state registry ToolRegistry supplied
+	state pending ToolCall[] ~ the calls still to be answered
+	part policy ToolPolicy supplied
+	tool executor ToolExecutor managed
+
+	init(kept registry ToolRegistry, limit integer = 8)
+		effects: ~ opens the executor
+	deinit()
+		effects:
+			~ Closes the executor.
+
+	invariants:
+		~ The key of an entry is the id of its request.
+
+	op tools() -> ToolSpec[]
+		steps: return ToolRegistry.describe()
+
+	op runBatch(calls ToolCall[]) -> deferred ToolResult[] on fail InvalidBatch
+		effects:
+			~ May ask for consent, run tools and store the results in history.
+		steps:
+			if ~ an id repeats in calls
+				fail with InvalidBatch
+			convert limit to ItemAmount
+			use Clock ~ for the time of the call
+			iterate over calls as request in parallel
+				if history has request.id -> return cached
+				else
+					call .execute(request)
+						on InvalidInput -> fail with InvalidBatch
+						on error -> log and go on
+						on * -> fail with *
+					~ Store the request and its result in history.
+			in parallel
+				call self.audit(calls)
+				Metrics.count(~ the number of calls ~, 1)
+			match ~ the decision of the policy
+				case deny -> return ~ a result that says denied
+				case askUser as question
+					emit ApprovalAsked(question)
+					throw Unanswered
+				else -> ~ go on to the tool
+			transition to waiting for tools
+			write the batch to the log
+			return
+
+	fn execute(request ToolCall) -> deferred ToolResult
+		must:
+			~ Every path returns a result with the id of the request.
+			throw Unanswered
+		should:
+			call ToolRegistry.prepare(request)
+				on InvalidInput -> return ~ a result that names the hint
+			return ~ the result of the tool
+
+	fn remember(request ToolCall, result ToolResult)
+		effects: ~ adds one entry to history
+
+	hlpr shorten(text string, limit integer = 80) -> string
+		guarantees purity
+		should: cut the text at a word
+		example:
+			~ shorten('a longer text', 8) -> 'a longer'
+
+	example:
+		~ Two runs of the harness.
+		scenario DeclineThenRead
+			~ The user declines the write; the read is allowed.
+			.runBatch(~ the calls A and B) -> ~ A denied and B success, in this order
+			.tools()
+		scenario Empty
+			call self.runBatch(none) -> none
