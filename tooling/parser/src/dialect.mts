@@ -27,6 +27,10 @@ export interface Dialect {
 	arrayGeneric?: string;
 	/** The generic that is a function type `fn(A) -> R`, if the language spells it as one. */
 	functionGeneric?: string;
+	/** Words of the language that stand for a hhhop word, one for one (§4). */
+	words: ReadonlyMap<string, string>;
+	/** A loop may be written `for <x> in <xs>` in place of `iterate over <xs> as <x>` (§13). */
+	forIn: boolean;
 }
 
 /** Type names every dialect provides: the common types of §4. */
@@ -44,6 +48,8 @@ export const TYPESCRIPT: Dialect = {
 	bracketGenerics: false,
 	scalars: new Map(),
 	generics: new Map(),
+	words: new Map(),
+	forIn: false,
 };
 
 /** Python's vocabulary and notation. */
@@ -61,6 +67,14 @@ export const PYTHON: Dialect = {
 	generics: new Map([['dict', 'Dict']]),
 	arrayGeneric: 'list',
 	functionGeneric: 'Callable',
+	words: new Map([
+		['raise', 'throw'],
+		['raises', 'throws'],
+		['async', 'deferred'],
+		['True', 'true'],
+		['False', 'false'],
+	]),
+	forIn: true,
 };
 
 /** Every dialect the parser knows, by the name written after `reference lang`. */

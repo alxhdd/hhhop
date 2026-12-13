@@ -16,6 +16,12 @@ vocabulary and notation.
   `fn(A) -> R`. Generics and type parameters take brackets
   (`Page[Item]`, `struct Page[T]`, `op map[T, U](…)`). The common
   notation stays valid beside them.
+- Under `reference lang Python` five words of Python are read as the
+  hhhop word each stands for: `raise X` (`throw X`), `raises:`
+  (`throws:`), `-> async T` (`-> deferred T`), `for x in xs`
+  (`iterate over xs as x`), and the literals `True` / `False`. A step
+  keeps the text it was written with; its parsed form is the common
+  one.
 - The model is unchanged: nothing downstream of the parser sees which
   dialect a corpus used, apart from `corpus.referenceLang`.
 - `parseFile` and `parseTypeExpr` take an optional dialect; without it

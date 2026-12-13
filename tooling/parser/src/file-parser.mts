@@ -132,6 +132,42 @@ export function parseTypeExpr(raw: string, dialect: Dialect = active): TypeExpr 
 /** The common type "no value" (§4). */
 const VOID: TypeExpr = { kind: 'named', name: 'void' };
 
+/** Returns the hhhop word a word of the active dialect stands for, or the word itself. */
+function commonWord(word: string): string {
+	return active.words.get(word) ?? word;
+}
+
+/** Replaces the first word of a line by the hhhop word it stands for in the active dialect. */
+function commonFirstWord(text: string): string {
+	const first = /^[A-Za-z]+/.exec(text)?.[0];
+	if (first === undefined) return text;
+	const common = active.words.get(first);
+	return common === undefined ? text : common + text.slice(first.length);
+}
+
+/**
+ * Rewrites a step line written in the active dialect's words into the
+ * §13 vocabulary: the first word (`raise X` is `throw X`) and the loop
+ * `for <x> in <xs>`, which is `iterate over <xs> as <x>`.
+ */
+function commonStep(text: string): string {
+	if (active.forIn) {
+		const loop = /^for\s+([a-z][A-Za-z0-9_]*)\s+in\s+(.+)$/.exec(text);
+		if (loop) {
+			let subject = (loop[2] as string).trim();
+			let parallel = '';
+			if (subject.endsWith(' in parallel')) {
+				parallel = ' in parallel';
+				subject = subject.slice(0, -12).trim();
+			}
+			// Inline prose must be closed before `as` (§3.3).
+			if (subject.startsWith('~') && !subject.endsWith(' ~')) subject += ' ~';
+			return `iterate over ${subject} as ${loop[1] as string}${parallel}`;
+		}
+	}
+	return commonFirstWord(text);
+}
+
 /**
  * Parses a generic written with brackets, `name[Args]`, in a dialect
  * that has them (§4). The dialect's own generics come out as the common
@@ -207,9 +243,10 @@ function typeExpr(raw: string): TypeExpr {
 	if (text === 'self') return { kind: 'self' };
 	if (text === 'Self') return { kind: 'Self' };
 
+	const word = commonWord(text);
 	if (/^(['"]).*\1$/.test(text) || /^-?\d+(\.\d+)?$/.test(text)
-		|| text === 'true' || text === 'false') {
-		return { kind: 'literal', value: text };
+		|| word === 'true' || word === 'false') {
+		return { kind: 'literal', value: word };
 	}
 
 	const generic = /^([A-Za-z][A-Za-z0-9_]*)<(.+)>$/.exec(text);
@@ -294,7 +331,7 @@ function parseDefault(raw: string): DefaultValue {
 	if (qualified) {
 		return { kind: 'enum-member', enum: qualified[1] as string, member: qualified[2] as string };
 	}
-	return { kind: 'literal', raw: text };
+	return { kind: 'literal', raw: commonWord(text) };
 }
 
 /** Parses constraint lines and prose under a typed declaration (§5.1). */
@@ -331,7 +368,8 @@ function err(span: Span, code: string, message: string): Diagnostic {
  * Parses a step line of the §13 vocabulary; returns undefined when the
  * line is prose. `spanned` carries label and span through.
  */
-function parseStep(text: string): Step | undefined {
+function parseStep(written: string): Step | undefined {
+	const text = commonStep(written);
 	// `call X.y(args)` and the call-word-optional forms.
 	const callText = text.startsWith('call ') ? text.slice(5).trim() : text;
 	const call = /^((?:self|super|stdlib|[A-Z][A-Za-z0-9]*)?)\.([A-Za-z][A-Za-z0-9_]*)\s*\(/.exec(callText);
@@ -516,7 +554,7 @@ function matchSection(text: string, catalog: ReadonlySet<string>): { kind: strin
 	if (colon >= 0) {
 		const head = text.slice(0, colon).trim();
 		const words = head.split(/\s+/);
-		const kind = words[0] as string;
+		const kind = commonWord(words[0] as string);
 		if (!catalog.has(kind)) return undefined;
 		const modifier = words.length > 1 ? words.slice(1).join(' ') : undefined;
 		const inline = text.slice(colon + 1).trim();
@@ -624,7 +662,7 @@ function parseOperation(node: Node, diagnostics: Diagnostic[]): Operation | unde
 			ret = ret.slice(0, onFail).trim();
 		}
 		const { head: retHead } = splitTrailingProse(ret);
-		ret = retHead;
+		ret = commonFirstWord(retHead);
 		if (ret.startsWith('deferred ') || ret === 'deferred') {
 			op.deferred = true;
 			ret = ret.slice(8).trim();

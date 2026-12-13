@@ -313,6 +313,23 @@ Under any other reference language these spellings mean nothing
 special: `list[Item]` is not a type expression there, and `None` is an
 undeclared name.
 
+The same directive admits five of Python's words where hhhop has one of
+its own. Each stands for exactly the hhhop word beside it, and hhhop's
+word stays valid:
+
+| Python | hhhop | Where |
+|---|---|---|
+| `raise X` | `throw X` | a step (§6.2, §13) |
+| `raises:` | `throws:` | a section (§6.2) |
+| `-> async T` | `-> deferred T` | a return type (§14) |
+| `for <x> in <xs>` | `iterate over <xs> as <x>` | a step (§13); `in parallel` follows as usual |
+| `True`, `False` | `true`, `false` | a literal |
+
+Nothing else of the language changes its spelling: declarators, section
+names and the remaining step phrases are hhhop's under every reference
+language. A corpus is easier to read when it keeps to one spelling of
+each pair.
+
 A `reference lang` value tooling has no vocabulary for is a **warning**
 (§18); the default vocabulary then applies.
 
