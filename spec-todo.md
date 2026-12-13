@@ -1,6 +1,6 @@
 # spec TODO
 
-Kandydaci na punkty do sesji nad `spec/hhhop-spec-v1.1.md`. To notatnik, nie
+Kandydaci na punkty do sesji nad `spec/hhhop-spec-v1.2.md`. To notatnik, nie
 źródło prawdy: nic tutaj nie jest decyzją językową.
 
 ## Otwarte
@@ -21,7 +21,12 @@ tych punktach musiał zgadywać.
   powstaje przy jej niepowodzeniu, czy wymaga to zadeklarowanego `error` i czy
   `op` musi to ująć w `throws:`. `add` w Appendix A konwertuje i nic nie
   deklaruje.
-- **Definicja `purity`** (§12.2). Zdefiniowane jest tylko `semi-purity`. Nie
+- [x] (2026-12-13) **Rozstrzygnięte razem z punktem „Operacja tylko czytająca
+  stan własny" z `spec-todo-2.md`: `purity` jest ścisłe (nic nie zmienia i nie
+  czyta niczego zmiennego); operacja czytająca z zewnętrznego magazynu albo
+  zwracająca `view` jest `read-only` (nowa gwarancja, §12.2).** Oryginalny
+  punkt:
+  **Definicja `purity`** (§12.2). Zdefiniowane jest tylko `semi-purity`. Nie
   wiadomo, czy czysta jest operacja, która tylko czyta z zewnętrznego magazynu,
   ani operacja zwracająca `view` na stan wewnętrzny.
 - **Stan początkowy maszyny stanów** (§16). Brak sposobu na jego oznaczenie;

@@ -1,6 +1,6 @@
 # tooling TODO
 
-Praca narzędziowa wynikająca z decyzji w `spec/hhhop-spec-v1.1.md`.
+Praca narzędziowa wynikająca z decyzji w `spec/hhhop-spec-v1.2.md`.
 
 ## Otwarte
 
@@ -9,3 +9,15 @@ Praca narzędziowa wynikająca z decyzji w `spec/hhhop-spec-v1.1.md`.
   tworzy nowy stan, więc literówka w `requires:` nie jest już błędem. Kontrola:
   **warning** dla stanu obecnego w grafie wyłącznie przez `state is` — bez
   żadnej krawędzi wejściowej ani wystąpienia w łańcuchach `states:`.
+- **Odwołania do pliku spec po przejściu na v1.2.** `ONBOARDING.md` (linie 7
+  i 2302), `tooling/site/src/content.mts` (link „Specification"), komentarze
+  w `tooling/parser/` oraz `webpage/` wskazują `spec/hhhop-spec-v1.1.md`.
+  Link publiczny przestawić dopiero po wypchnięciu `hhhop-spec-v1.2.md` na
+  `develop`, inaczej strona będzie linkować do nieistniejącego pliku.
+- **Parser: rozjazd między `spec-hhhop/` a `src/`** (2026-12-13, wyszło przy
+  próbie odniesień kod ↔ spec). `struct LogicalLine` w
+  `tooling/parser/spec-hhhop/lexer.hhhop` ma pole `kind`, a `src/types.mts`
+  nazywa je `lineKind` i dodaje `fenceLanguage`, którego w spec nie ma.
+  `enum LineKind` wymienia `blank`, a `src/lexer.mts` puste linie pomija —
+  do rozstrzygnięcia także wobec gwarancji `#FullCoverage`. Ustalić, która
+  strona ma rację, i wyrównać.

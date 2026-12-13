@@ -17,20 +17,21 @@ po kroku, opisać luźno albo jednym słowem oddać decyzję implementującemu.
 - [`ONBOARDING.md`](ONBOARDING.md) — wprowadzenie dla programisty (po
   angielsku): funkcje języka po kolei, każda z przykładem specyfikacji hhhop
   oraz implementacją w TypeScript i Go.
-- [`spec/hhhop-spec-v1.1.md`](spec/hhhop-spec-v1.1.md) — specyfikacja języka.
+- [`spec/hhhop-spec-v1.2.md`](spec/hhhop-spec-v1.2.md) — specyfikacja języka.
   Dodatek A zawiera kompletny przykład.
 
 ## Źródło prawdy
 
-`spec/hhhop-spec-v1.1.md` jest jedynym źródłem prawdy o języku. Wszystko inne
+`spec/hhhop-spec-v1.2.md` jest jedynym źródłem prawdy o języku. Wszystko inne
 w repozytorium — wprowadzenie, gramatyka, parser, serwer językowy, przeglądarka
 — jest materiałem pochodnym i może być w tyle za specyfikacją. Rozbieżność
 między pochodną a specyfikacją jest zawsze błędem pochodnej.
 
 ## Struktura repozytorium
 
-- `spec/` — specyfikacja języka: `hhhop-spec-v1.1.md` (bieżąca wersja)
-  i `hhhop-spec-v1.0.md` (zamrożony snapshot poprzedniej wersji).
+- `spec/` — specyfikacja języka: `hhhop-spec-v1.2.md` (bieżąca wersja)
+  oraz `hhhop-spec-v1.1.md` i `hhhop-spec-v1.0.md` (zamrożone snapshoty
+  poprzednich wersji).
 - `ONBOARDING.md` — wprowadzenie dla programisty.
 - `tooling/` — narzędzia, wszystkie w TypeScript poza gramatyką:
   - `parser/` — parser: korpus plików `.hhhop` na wejściu, obiekty komponentów
