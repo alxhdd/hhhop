@@ -1,0 +1,98 @@
+{
+	"format": "hhhop-demo/1",
+	"id": "sample",
+	"title": "A cart in three steps",
+	"panes": [
+		{ "id": "spec", "title": "cart.hhhop", "language": "hhhop" },
+		{ "id": "code", "title": "cart.ts", "language": "ts" }
+	],
+	"marks": {
+		"guess": { "label": "Guessed by the AI" }
+	},
+	"start": "prose",
+	"steps": {
+		"prose": {
+			"name": "Start",
+			"description": "One line of prose and one operation header. The marked lines on the right are guesses of the implementor.",
+			"diffs": {
+				"spec": [
+					{ "op": "insert", "after": null, "lines": [
+						{ "id": "cart", "text": "component Cart" },
+						"\t~ Holds the products a user wants to buy.",
+						"",
+						{ "id": "add", "text": "\top add(id string)" }
+					] }
+				],
+				"code": [
+					{ "op": "insert", "after": null, "lines": [
+						{ "text": "export class Cart {", "from": ["cart"] },
+						{ "id": "ts.items", "text": "\tprivate items: string[] = []", "marks": ["guess"] },
+						"",
+						{ "id": "ts.add", "text": "\tpublic add(id: string): void {", "from": ["add"] },
+						{ "id": "ts.limit", "text": "\t\tif (this.items.length >= 50) return", "marks": ["guess"] },
+						{ "id": "ts.push", "text": "\t\tthis.items.push(id)", "from": ["add"] },
+						"\t}",
+						"}"
+					] }
+				]
+			},
+			"next": ["item-id", "limit"]
+		},
+		"item-id": {
+			"name": "Tighten the Id type",
+			"description": "Three lines of specification become a branded type and a validating constructor.",
+			"diffs": {
+				"spec": [
+					{ "op": "set", "line": "add", "replace": { "find": "id string", "with": "id ItemId" }, "note": "The parameter gets a type of its own instead of a bare string." },
+					{ "op": "insert", "after": "add", "note": "Three lines say what an ItemId is: a string of at most 10 characters that starts with ITM.", "lines": [
+						"",
+						{ "id": "itemid", "text": "type ItemId string" },
+						{ "id": "itemid.max", "text": "\tmaxLen 10" },
+						{ "id": "itemid.prefix", "text": "\tstartsWith ITM" }
+					] }
+				],
+				"code": [
+					{ "op": "insert", "after": null, "note": "The implementor turns them into a branded type and a function that checks both rules.", "lines": [
+						{ "text": "export type ItemId = string & { readonly brand: 'ItemId' }", "from": ["itemid"] },
+						"",
+						{ "text": "export function toItemId(value: string): ItemId {", "from": ["itemid"] },
+						{ "text": "\tif (value.length > 10) throw new RangeError('ItemId: longer than 10 characters')", "from": ["itemid.max"] },
+						{ "text": "\tif (!value.startsWith('ITM')) throw new RangeError('ItemId: does not start with ITM')", "from": ["itemid.prefix"] },
+						"\treturn value as ItemId",
+						"}",
+						""
+					] },
+					{ "op": "set", "line": "ts.items", "replace": { "find": "string[]", "with": "ItemId[]" }, "note": "The cart now holds and takes ItemId values, so a bare string no longer gets in." },
+					{ "op": "set", "line": "ts.add", "replace": { "find": "id: string", "with": "id: ItemId" }, "from": ["add", "itemid"] }
+				]
+			},
+			"next": ["limit"]
+		},
+		"limit": {
+			"name": "Return an error over the limit",
+			"description": "The cart no longer drops a product silently: add returns a result the caller has to check.",
+			"diffs": {
+				"spec": [
+					{ "op": "set", "line": "add", "replace": { "find": ")", "with": ") -> void on fail TooMuch" }, "note": "The operation may fail now, and its header names the error." },
+					{ "op": "insert", "before": null, "note": "The error is declared, with a line of prose that says when it happens.", "lines": [
+						"",
+						{ "id": "toomuch", "text": "error TooMuch" },
+						"\t~ adding the product would exceed the cart's limit"
+					] }
+				],
+				"code": [
+					{ "op": "insert", "after": null, "note": "The implementor needs a result type that carries the error, and add returns it.", "lines": [
+						{ "text": "export type AddResult = { ok: true } | { ok: false; error: 'TooMuch' }", "from": ["add", "toomuch"] },
+						""
+					] },
+					{ "op": "set", "line": "ts.add", "replace": { "find": "): void {", "with": "): AddResult {" } },
+					{ "op": "set", "line": "ts.limit", "text": "\t\tif (this.items.length >= 50) return { ok: false, error: 'TooMuch' }", "from": ["toomuch"], "note": "The silent return becomes an error the caller has to check. The limit itself, 50, is still a guess." },
+					{ "op": "insert", "after": "ts.push", "lines": [
+						{ "text": "\t\treturn { ok: true }", "from": ["add"] }
+					] }
+				]
+			},
+			"next": []
+		}
+	}
+}

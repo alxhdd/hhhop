@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>hhhop demo engine: test page</title>
+<link rel="stylesheet" href="demo.css">
+<script type="module" src="../dist/src/page.mjs"></script>
+</head>
+<body>
+<main>
+<h1>hhhop demo engine: test page</h1>
+<p>Every block below is a <code>&lt;hhhop-demo&gt;</code> element. It loads the scenario its <code>src</code> names and plays it.</p>
+<p><a href="stage.html">The sample scenario in the stage layout</a>, which fills the window.</p>
+
+<h2>The sample scenario</h2>
+<hhhop-demo src="../scenarios/sample.json">This presentation needs JavaScript.</hhhop-demo>
+
+<h2>The same scenario, played independently</h2>
+<hhhop-demo src="../scenarios/sample.json">This presentation needs JavaScript.</hhhop-demo>
+
+<h2>A scenario that removes lines</h2>
+<hhhop-demo src="../scenarios/removal.json">This presentation needs JavaScript.</hhhop-demo>
+
+<h2>The sample scenario as a tutorial</h2>
+<p>With the attribute <code>tutor</code> a step comes part by part, each with a note.</p>
+<hhhop-demo src="../scenarios/sample.json" tutor>This presentation needs JavaScript.</hhhop-demo>
+
+<h2>The scenario that removes lines, as a tutorial</h2>
+<hhhop-demo src="../scenarios/removal.json" tutor>This presentation needs JavaScript.</hhhop-demo>
+
+<h2>A scenario that cannot be loaded</h2>
+<hhhop-demo src="../scenarios/missing.json">This presentation needs JavaScript.</hhhop-demo>
+</main>
+</body>
+</html>

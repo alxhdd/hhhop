@@ -1,0 +1,63 @@
+{
+	"format": "hhhop-demo/1",
+	"id": "removal",
+	"title": "Taking a limit back",
+	"panes": [
+		{ "id": "spec", "title": "cart.hhhop", "language": "hhhop" },
+		{ "id": "code", "title": "cart.ts", "language": "ts" }
+	],
+	"marks": {
+		"guess": { "label": "Guessed by the AI" }
+	},
+	"start": "limited",
+	"steps": {
+		"limited": {
+			"name": "Start",
+			"description": "A cart whose add fails over a limit. The marked line on the right is a guess of the implementor.",
+			"diffs": {
+				"spec": [
+					{ "op": "insert", "after": null, "lines": [
+						{ "id": "cart", "text": "component Cart" },
+						"\t~ Holds the products a user wants to buy.",
+						"",
+						{ "id": "add", "text": "\top add(id string) -> void on fail TooMuch" },
+						{ "id": "gap", "text": "" },
+						{ "id": "toomuch", "text": "error TooMuch" },
+						{ "id": "toomuch.prose", "text": "\t~ adding the product would exceed the cart's limit" }
+					] }
+				],
+				"code": [
+					{ "op": "insert", "after": null, "lines": [
+						{ "id": "ts.result", "text": "export type AddResult = { ok: true } | { ok: false; error: 'TooMuch' }", "from": ["add", "toomuch"] },
+						{ "id": "ts.gap", "text": "" },
+						{ "text": "export class Cart {", "from": ["cart"] },
+						"\tprivate items: string[] = []",
+						"",
+						{ "id": "ts.add", "text": "\tpublic add(id: string): AddResult {", "from": ["add"] },
+						{ "id": "ts.limit", "text": "\t\tif (this.items.length >= 50) return { ok: false, error: 'TooMuch' }", "marks": ["guess"], "from": ["toomuch"] },
+						{ "text": "\t\tthis.items.push(id)", "from": ["add"] },
+						{ "id": "ts.ok", "text": "\t\treturn { ok: true }", "from": ["add"] },
+						"\t}",
+						"}"
+					] }
+				]
+			},
+			"next": ["unlimited"]
+		},
+		"unlimited": {
+			"name": "Lift the limit",
+			"description": "Three lines leave the specification, and everything that followed from them leaves the code.",
+			"diffs": {
+				"spec": [
+					{ "op": "set", "line": "add", "replace": { "find": " -> void on fail TooMuch", "with": "" }, "note": "The operation can no longer fail, so its header loses the error." },
+					{ "op": "remove", "lines": ["gap", "toomuch", "toomuch.prose"], "note": "No operation names the error any more, so its declaration goes." }
+				],
+				"code": [
+					{ "op": "remove", "lines": ["ts.result", "ts.gap", "ts.limit", "ts.ok"], "note": "The result type, the limit check and the success return followed from the error. They go with it." },
+					{ "op": "set", "line": "ts.add", "replace": { "find": "AddResult", "with": "void" }, "note": "And add returns nothing again." }
+				]
+			},
+			"next": []
+		}
+	}
+}
