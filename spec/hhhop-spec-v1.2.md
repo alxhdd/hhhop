@@ -2859,13 +2859,36 @@ members become `UPPER_CASE`. A name that would shadow a builtin gets a
 name of its own: a parameter `id` becomes `item_id`, an error
 `ConnectionError` becomes `StoreConnectionError`.
 
+**Common types (§4).** A spec is written in hhhop's type vocabulary
+whatever the target; these are the Python spellings.
+
+| hhhop | Python |
+|---|---|
+| `void` | `None` — as a return type `-> None`, as the success side of a result `Result[None, E]` |
+| `never` (§11.1) | `typing.Never` |
+| `bool` | `bool` |
+| `integer` | `int` |
+| `float` | `float` |
+| `string` | `str` |
+| `bytes` | `bytes` |
+| `instant` | a timezone-aware `datetime.datetime` |
+| `duration` | `datetime.timedelta` |
+| `T[]`, `Array<T>` | `list[T]`; `collections.abc.Sequence[T]` for a `view` (below) |
+| `Dict<K, V>` | `dict[K, V]`, with a hashable key: a `tuple`, or a `frozen` dataclass |
+| `fn(A, B) -> R` | `collections.abc.Callable[[A, B], R]` |
+| `T?` (§5.8) | `T \| None` |
+
+`void` and absence share one spelling in Python: an operation `-> T?`
+and one `-> void` both may hand back `None`. The spec keeps them apart;
+the annotation shows which is meant — `T | None` against `None`.
+
 | Construct | Suggested mapping |
 |---|---|
 | `type` with constraints (§5.1) | `typing.NewType` plus a `parse_…` function that checks the constraints and raises `ValueError` |
 | union `A \| B` (§5.2) | `type X = A \| B` |
 | `enum` (§5.3) | `enum.StrEnum` or `enum.IntEnum` |
 | `struct` (§5.4) | `@dataclass`; `kw_only=True` keeps the declared field order when an optional field precedes a required one; field constraints are checked in `__post_init__` |
-| `T?` (§5.8) | `T \| None`; an optional parameter or field defaults to `None` |
+| an optional parameter or field (§5.8) | defaults to `None` |
 | `const` (§5.5) | a module-level name annotated `Final`; a compound value is immutable — a `tuple`, a `frozenset`, a `frozen` dataclass |
 | type parameters (§5.10) | the bracket syntax: `class Page[T]`, `def map_page[T, U](…)` |
 | `error` (§6.1) | a subclass of `Exception`; payload fields are attributes set in `__init__` |
