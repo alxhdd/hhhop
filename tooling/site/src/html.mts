@@ -66,7 +66,7 @@ export function renderBlock(block: Block): string {
 	if (block.kind === 'p') return `<p>${renderSegs(block.segs)}</p>`;
 	if (block.kind === 'list') return renderList(block.items);
 	if (block.kind === 'table') return renderTable(block);
-	const language = block.lang === 'ts' || block.lang === 'go' ? block.lang : 'hhhop';
+	const language = block.lang === 'ts' || block.lang === 'go' || block.lang === 'py' ? block.lang : 'hhhop';
 	return renderPanel({
 		variant: language === 'hhhop' ? 'spec' : 'impl',
 		caption: `<span class="cap-muted">${escapeText(block.lang)}</span>`,

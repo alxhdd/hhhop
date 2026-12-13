@@ -51,7 +51,11 @@ export interface Group {
 	count: number;
 }
 
-/** One feature: a `## N. Title` section with its three code fragments. */
+/**
+ * One feature: a `## N. Title` section with its code fragments. The
+ * specification, TypeScript and Go fragments are required; the Python
+ * fragment is optional, and the key is absent when a feature has none.
+ */
 export interface Feature {
 	n: number;
 	title: string;
@@ -63,6 +67,7 @@ export interface Feature {
 	spec: string;
 	ts: string;
 	go: string;
+	py?: string;
 	keywords: string[];
 	slug: string;
 	teaser: string;
@@ -94,10 +99,10 @@ export interface FeatureDraft {
 }
 
 /** Languages the highlighter knows. */
-export type CodeLanguage = 'hhhop' | 'ts' | 'go';
+export type CodeLanguage = 'hhhop' | 'ts' | 'go' | 'py';
 
 /** Implementation languages a feature is shown in. */
-export type ImplementationLanguage = 'ts' | 'go';
+export type ImplementationLanguage = 'ts' | 'go' | 'py';
 
 /**
  * Class of a highlighted token. hhhop side: `k` declaration keyword,
