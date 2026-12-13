@@ -1,5 +1,29 @@
 # Changelog — @hhhop/parser
 
+## 0.2.0 — 2026-12-13
+
+`reference lang` is honoured: a corpus may be written in Python's type
+vocabulary and notation.
+
+- New module `dialect.mts`: one `Dialect` per reference language — its
+  built-in type names and the spellings it adds. `parseCorpus` finds the
+  corpus's directive before parsing and reads every file in that
+  dialect.
+- Under `reference lang Python`: `None`, `int`, `str`, `datetime`,
+  `timedelta`, `list[T]`, `T | None`, `dict[K, V]` and
+  `Callable[[A], R]` parse to the same model as `void`, `integer`,
+  `string`, `instant`, `duration`, `T[]`, `T?`, `Dict<K, V>` and
+  `fn(A) -> R`. Generics and type parameters take brackets
+  (`Page[Item]`, `struct Page[T]`, `op map[T, U](…)`). The common
+  notation stays valid beside them.
+- The model is unchanged: nothing downstream of the parser sees which
+  dialect a corpus used, apart from `corpus.referenceLang`.
+- `parseFile` and `parseTypeExpr` take an optional dialect; without it
+  they behave as before.
+- New warning `unknown-reference-lang` for a directive value without a
+  dialect; the TypeScript vocabulary then applies, as it did silently
+  until now.
+
 ## 0.1.0 — 2026-08-22
 
 First increment: the browser-safe core of the hhhop parser, per

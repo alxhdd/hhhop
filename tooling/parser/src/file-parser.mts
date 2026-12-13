@@ -12,6 +12,15 @@ import type {
 	Section, SectionLine, Span, Step, StepLine, StructDecl, StructField,
 	TermDecl, TypeAliasDecl, TypeExpr,
 } from './types.mjs';
+import { TYPESCRIPT } from './dialect.mjs';
+import type { Dialect } from './dialect.mjs';
+
+/**
+ * The dialect of the file being parsed (§4). `parseFile` sets it for
+ * the duration of one file; parsing is synchronous, so two files never
+ * overlap.
+ */
+let active: Dialect = TYPESCRIPT;
 
 /** A logical line with its more-indented children (§3.1). */
 interface Node {
@@ -105,24 +114,78 @@ function splitTrailingProse(text: string): { head: string; prose?: string } {
 }
 
 /**
- * Parses a type expression (§4–§5) from raw text. Never throws; an
- * unparseable expression falls back to a named node with the raw text.
+ * Parses a type expression (§4–§5) from raw text, written in the given
+ * dialect — by default the dialect of the file being parsed. Never
+ * throws; an unparseable expression falls back to a named node with
+ * the raw text.
  */
-export function parseTypeExpr(raw: string): TypeExpr {
+export function parseTypeExpr(raw: string, dialect: Dialect = active): TypeExpr {
+	const saved = active;
+	active = dialect;
+	try {
+		return typeExpr(raw);
+	} finally {
+		active = saved;
+	}
+}
+
+/** The common type "no value" (§4). */
+const VOID: TypeExpr = { kind: 'named', name: 'void' };
+
+/**
+ * Parses a generic written with brackets, `name[Args]`, in a dialect
+ * that has them (§4). The dialect's own generics come out as the common
+ * form they stand for: an array, a function type, `Dict`.
+ */
+function bracketGeneric(text: string): TypeExpr | undefined {
+	if (!active.bracketGenerics) return undefined;
+	const generic = /^([A-Za-z][A-Za-z0-9]*)\[(.+)\]$/.exec(text);
+	if (!generic) return undefined;
+	const name = generic[1] as string;
+	const args = splitTop(generic[2] as string, ',').map(a => a.trim());
+	if (name === active.arrayGeneric && args.length === 1) {
+		return { kind: 'array', element: typeExpr(args[0] as string) };
+	}
+	if (name === active.functionGeneric && args.length === 2) {
+		const list = args[0] as string;
+		const params = list.startsWith('[') && list.endsWith(']') && list.slice(1, -1).trim() !== ''
+			? splitTop(list.slice(1, -1), ',').map(p => typeExpr(p))
+			: [];
+		return { kind: 'fn', params, returns: typeExpr(args[1] as string) };
+	}
+	return {
+		kind: 'named',
+		name: active.generics.get(name) ?? name,
+		args: args.map(a => typeExpr(a)),
+	};
+}
+
+/** Parses a type expression in the active dialect. */
+function typeExpr(raw: string): TypeExpr {
 	const text = raw.trim();
 	const placeholder = parsePlaceholder(text);
 	if (placeholder) return { kind: 'placeholder', value: placeholder };
 
 	const unionParts = splitTop(text, '|').map(p => p.trim()).filter(p => p !== '');
 	if (unionParts.length > 1) {
-		return { kind: 'union', members: unionParts.map(parseTypeExpr) };
+		// `T | None` is the dialect's spelling of the optional `T?` (§5.8).
+		const present = unionParts.filter(p => p !== active.noValue);
+		if (present.length < unionParts.length) {
+			if (present.length === 0) return VOID;
+			const inner: TypeExpr = present.length === 1
+				? typeExpr(present[0] as string)
+				: { kind: 'union', members: present.map(typeExpr) };
+			return { kind: 'optional', inner };
+		}
+		return { kind: 'union', members: unionParts.map(typeExpr) };
 	}
+	if (text === active.noValue) return VOID;
 
 	if (text.endsWith('?')) {
-		return { kind: 'optional', inner: parseTypeExpr(text.slice(0, -1)) };
+		return { kind: 'optional', inner: typeExpr(text.slice(0, -1)) };
 	}
 	if (text.endsWith('[]')) {
-		return { kind: 'array', element: parseTypeExpr(text.slice(0, -2)) };
+		return { kind: 'array', element: typeExpr(text.slice(0, -2)) };
 	}
 
 	// Function types are greedy: everything after `->` is the return type (§4).
@@ -133,10 +196,10 @@ export function parseTypeExpr(raw: string): TypeExpr {
 			const rest = text.slice(close + 1).trim();
 			const params = paramsRaw.trim() === ''
 				? []
-				: splitTop(paramsRaw, ',').map(p => parseTypeExpr(p));
+				: splitTop(paramsRaw, ',').map(p => typeExpr(p));
 			const returns = rest.startsWith('->')
-				? parseTypeExpr(rest.slice(2))
-				: ({ kind: 'named', name: 'void' } as TypeExpr);
+				? typeExpr(rest.slice(2))
+				: VOID;
 			return { kind: 'fn', params, returns };
 		}
 	}
@@ -154,11 +217,30 @@ export function parseTypeExpr(raw: string): TypeExpr {
 		return {
 			kind: 'named',
 			name: generic[1] as string,
-			args: splitTop(generic[2] as string, ',').map(a => parseTypeExpr(a)),
+			args: splitTop(generic[2] as string, ',').map(a => typeExpr(a)),
 		};
 	}
+	const bracketed = bracketGeneric(text);
+	if (bracketed) return bracketed;
 
-	return { kind: 'named', name: text };
+	return { kind: 'named', name: active.scalars.get(text) ?? text };
+}
+
+/**
+ * Splits a declared name from the type parameters bound after it
+ * (§5.10): `<T, U>`, or `[T, U]` in a dialect with bracket generics.
+ * Returns undefined when the text does not open with such a name.
+ */
+function splitTypeParams(text: string, namePattern: string): { name: string; typeParams: string[]; rest: string } | undefined {
+	const brackets = active.bracketGenerics ? '|\\[([^\\]]*)\\]' : '';
+	const m = new RegExp(`^(${namePattern})(?:\\s*(?:<([^>]*)>${brackets}))?`).exec(text);
+	if (!m) return undefined;
+	const list = m[2] ?? m[3];
+	return {
+		name: m[1] as string,
+		typeParams: list === undefined ? [] : list.split(',').map(t => t.trim()).filter(t => t !== ''),
+		rest: text.slice(m[0].length),
+	};
 }
 
 /** Returns the index of the `)` matching the `(` at `open`, or -1. */
@@ -512,17 +594,15 @@ function parseOperation(node: Node, diagnostics: Diagnostic[]): Operation | unde
 		return op;
 	}
 
-	const header = /^([a-z][A-Za-z0-9]*)\s*(<([^>]*)>)?\s*\(/.exec(rest);
-	if (!header) {
+	const header = splitTypeParams(rest, '[a-z][A-Za-z0-9]*');
+	if (!header || !header.rest.trimStart().startsWith('(')) {
 		diagnostics.push(err(node.line.span, 'malformed-header',
 			`Cannot parse ${intent} header: '${text}'.`));
 		return undefined;
 	}
-	op.name = header[1] as string;
-	if (header[3]) {
-		op.typeParams = (header[3] as string).split(',').map(t => t.trim()).filter(t => t !== '');
-	}
-	const open = rest.indexOf('(', (header[1] as string).length);
+	op.name = header.name;
+	op.typeParams = header.typeParams;
+	const open = rest.indexOf('(', rest.length - header.rest.length);
 	const close = matchParen(rest, open);
 	if (close < 0) {
 		diagnostics.push(err(node.line.span, 'unbalanced-parens',
@@ -845,16 +925,16 @@ function parseTerm(node: Node, into: TermDecl[], diagnostics: Diagnostic[]): voi
 
 /** Parses a top-level `type` declaration (§5.1). */
 function parseTypeAlias(node: Node, out: FileParse): void {
-	const m = /^type\s+([A-Z][A-Za-z0-9]*)\s*(<([^>]*)>)?\s+(.+)$/.exec(node.line.text);
-	if (!m) {
+	const m = splitTypeParams(node.line.text.replace(/^type\s+/, ''), '[A-Z][A-Za-z0-9]*');
+	if (!m || !/^\s+\S/.test(m.rest)) {
 		out.diagnostics.push(err(node.line.span, 'malformed-declaration',
 			`Cannot parse type declaration: '${node.line.text}'.`));
 		return;
 	}
-	const { head } = splitTrailingProse(m[4] as string);
+	const { head } = splitTrailingProse(m.rest.trim());
 	const decl: TypeAliasDecl = {
-		declKind: 'type', name: m[1] as string, span: node.line.span,
-		typeParams: m[3] ? (m[3] as string).split(',').map(t => t.trim()) : [],
+		declKind: 'type', name: m.name, span: node.line.span,
+		typeParams: m.typeParams,
 		base: parseTypeExpr(head),
 		constraints: parseConstraints(node.children, out.diagnostics),
 	};
@@ -885,15 +965,15 @@ function parseStructField(node: Node, diagnostics: Diagnostic[]): StructField {
 
 /** Parses a `struct` declaration (§5.4). */
 function parseStruct(node: Node, out: FileParse): void {
-	const m = /^struct\s+([A-Z][A-Za-z0-9]*)\s*(<([^>]*)>)?\s*$/.exec(node.line.text);
-	if (!m) {
+	const m = splitTypeParams(node.line.text.replace(/^struct\s+/, ''), '[A-Z][A-Za-z0-9]*');
+	if (!m || m.rest.trim() !== '') {
 		out.diagnostics.push(err(node.line.span, 'malformed-declaration',
 			`Cannot parse struct declaration: '${node.line.text}'.`));
 		return;
 	}
 	const decl: StructDecl = {
-		declKind: 'struct', name: m[1] as string, span: node.line.span,
-		typeParams: m[3] ? (m[3] as string).split(',').map(t => t.trim()) : [],
+		declKind: 'struct', name: m.name, span: node.line.span,
+		typeParams: m.typeParams,
 		fields: [],
 	};
 	const seen = new Set<string>();
@@ -1035,11 +1115,23 @@ function parseMessaging(node: Node, out: FileParse): void {
 }
 
 /**
- * Structurally parses one lexed file into its declarations. Collects
- * diagnostics and keeps going: a broken declaration yields a partial
- * node or is skipped, and the rest of the file still parses.
+ * Structurally parses one lexed file into its declarations, written in
+ * the given dialect (§4). Collects diagnostics and keeps going: a
+ * broken declaration yields a partial node or is skipped, and the rest
+ * of the file still parses.
  */
-export function parseFile(lexed: LexedFile): FileParse {
+export function parseFile(lexed: LexedFile, dialect: Dialect = TYPESCRIPT): FileParse {
+	const saved = active;
+	active = dialect;
+	try {
+		return parseFileIn(lexed);
+	} finally {
+		active = saved;
+	}
+}
+
+/** Parses one lexed file in the active dialect. */
+function parseFileIn(lexed: LexedFile): FileParse {
 	const out: FileParse = {
 		path: lexed.path,
 		components: [], types: [], constants: [], errors: [],

@@ -11,7 +11,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import {
-	compileToJson, lexFile, parseCompiledJson, parseCorpus,
+	PYTHON, compileToJson, lexFile, parseCompiledJson, parseCorpus, parseTypeExpr,
 } from '../src/index.mjs';
 import type { Component, Diagnostic, ParseResult } from '../src/types.mjs';
 
@@ -171,4 +171,84 @@ test('compiled JSON round-trips deterministically', () => {
 	// The envelope is validated.
 	assert.equal(parseCompiledJson('{"format":"other"}').ok, false);
 	assert.equal(parseCompiledJson('not json').ok, false);
+});
+
+/** Returns a parsed corpus without source positions and without the directive's own traces. */
+function shapeOf(result: ParseResult): unknown {
+	const strip = (value: unknown): unknown => {
+		if (Array.isArray(value)) return value.map(strip);
+		if (value !== null && typeof value === 'object') {
+			const out: Record<string, unknown> = {};
+			for (const [key, inner] of Object.entries(value)) {
+				if (key !== 'span') out[key] = strip(inner);
+			}
+			return out;
+		}
+		return value;
+	};
+	const corpus: Record<string, unknown> = { ...result.corpus };
+	delete corpus['referenceLang'];
+	delete corpus['mainFile'];
+	return strip(corpus);
+}
+
+test('python dialect: types written in Python parse to the common model', () => {
+	const cases: [string, string][] = [
+		['None', 'void'],
+		['int', 'integer'],
+		['str', 'string'],
+		['float', 'float'],
+		['bool', 'bool'],
+		['bytes', 'bytes'],
+		['datetime', 'instant'],
+		['timedelta', 'duration'],
+		['list[Item]', 'Item[]'],
+		['Item | None', 'Item?'],
+		['None | Item', 'Item?'],
+		['list[Item | None]', 'Item?[]'],
+		['list[Item] | None', 'Item[]?'],
+		['dict[str, list[int]]', 'Dict<string, integer[]>'],
+		['set[Item]', 'set<Item>'],
+		['tuple[int, str]', 'tuple<integer, string>'],
+		['Page[Item]', 'Page<Item>'],
+		['Callable[[Item, int], bool]', 'fn(Item, integer) -> bool'],
+		['Callable[[], None]', 'fn() -> void'],
+		['Item[]', 'Item[]'],
+		['Item?', 'Item?'],
+	];
+	for (const [python, common] of cases) {
+		assert.deepEqual(parseTypeExpr(python, PYTHON), parseTypeExpr(common), `${python} against ${common}`);
+	}
+	// `int | str | None` is the optional of the union, not a union with an optional member.
+	assert.deepEqual(parseTypeExpr('int | str | None', PYTHON), {
+		kind: 'optional',
+		inner: { kind: 'union', members: [{ kind: 'named', name: 'integer' }, { kind: 'named', name: 'string' }] },
+	});
+});
+
+test('python dialect: the common notation is unchanged outside it', () => {
+	assert.deepEqual(parseTypeExpr('list[Item]'), { kind: 'named', name: 'list[Item]' });
+	assert.deepEqual(parseTypeExpr('int'), { kind: 'named', name: 'int' });
+	const result = parseCorpus(new Map([['x.hhhop', 'class A\n\top run(v Item | None) -> void\nstruct Item\n\tid string\n']]));
+	assert.deepEqual(errors(result).map(d => d.code), ['undeclared-type']);
+});
+
+test('python dialect: a corpus parses to the same model as its common-notation twin', () => {
+	const python = parseCorpus(new Map([['store.hhhop', fixture('python.hhhop')]]));
+	const common = parseCorpus(new Map([['store.hhhop', fixture('python-common.hhhop')]]));
+	assert.equal(errors(python).length, 0, show(errors(python)));
+	assert.equal(errors(common).length, 0, show(errors(common)));
+	assert.equal(python.corpus.referenceLang, 'Python');
+	assert.deepEqual(shapeOf(python), shapeOf(common));
+
+	const page = component(python, 'MemoryStore').operations.find(o => o.name === 'page');
+	assert.ok(page);
+	assert.deepEqual(page.typeParams, ['T']);
+});
+
+test('a reference lang without a known vocabulary is a warning and falls back to the default', () => {
+	const result = parseCorpus(new Map([['x.hhhop', 'reference lang Cobol\nstruct Item\n\tids Array<string>\n']]));
+	assert.equal(errors(result).length, 0, show(errors(result)));
+	assert.deepEqual(result.diagnostics.map(d => d.code), ['unknown-reference-lang']);
+	assert.equal(result.corpus.referenceLang, 'Cobol');
 });
