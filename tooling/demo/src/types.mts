@@ -19,9 +19,9 @@ export interface Scenario {
 	/** Title shown above the panes. */
 	title: string;
 	/**
-	 * The panes, in display order. Every pane starts empty. The counter
-	 * takes the first pane for the source and the others for what
-	 * follows from it.
+	 * The panes, in display order, the `source` ones first. Every pane
+	 * starts empty. The counter sets the `source` panes against the
+	 * `derived` ones.
 	 */
 	panes: PaneSpec[];
 	/**
@@ -36,6 +36,9 @@ export interface Scenario {
 	steps: Record<string, Step>;
 }
 
+/** A side of a presentation: `source` holds what the author writes, `derived` what follows from it. */
+export type PaneSide = 'source' | 'derived';
+
 /** Declaration of one pane. */
 export interface PaneSpec {
 	/** Identifier of the pane: the key of its diff in every step. */
@@ -44,6 +47,12 @@ export interface PaneSpec {
 	title: string;
 	/** Language of the content, e.g. `hhhop` or `ts`. The engine hands it to the view and does not interpret it. */
 	language: string;
+	/**
+	 * The side the pane stands on. Without the field the first pane of
+	 * the scenario is `source` and every other one `derived`. A
+	 * `source` pane never stands behind a `derived` one.
+	 */
+	side?: PaneSide;
 }
 
 /** What one mark of a line means. */
@@ -240,12 +249,14 @@ export interface TrailStop {
  * inserted, changed in place or removed. Blank lines are not counted.
  */
 export interface LineCount {
-	/** Lines touched in the first pane. */
+	/** Lines touched in the `source` panes together. */
 	source: number;
-	/** Lines touched in the other panes together. */
+	/** How many of the `source` panes were touched. */
+	sourcePanes: number;
+	/** Lines touched in the `derived` panes together. */
 	derived: number;
-	/** How many of the other panes were touched. */
-	panes: number;
+	/** How many of the `derived` panes were touched. */
+	derivedPanes: number;
 }
 
 /** A mark of the legend with how many lines carry it. */
@@ -284,20 +295,24 @@ export interface PresentationState {
 	totalCount: LineCount;
 }
 
-/** A text effect: `type` writes a line key by key behind a caret, `scramble` lets it settle out of random characters. */
+/** A text effect: `type` writes a line key by key behind a caret, `scramble` lets it settle out of random characters in colours that keep changing. */
 export type EffectKind = 'type' | 'scramble';
 
 /** A stretch of a line as a text effect shows it at one moment. */
 export interface Segment {
 	/**
 	 * `text` shows as it is, `flux` is random characters that keep
-	 * changing, `pending` takes its room but is not visible, `selected`
-	 * is marked the way an editor marks what is about to be deleted,
-	 * and `caret` marks the place of the next keystroke and has no text.
+	 * changing, `fresh` is new characters that show as themselves while
+	 * their line still settles, `pending` takes its room but is not
+	 * visible, `selected` is marked the way an editor marks what is
+	 * about to be deleted, and `caret` marks the place of the next
+	 * keystroke and has no text.
 	 */
-	kind: 'text' | 'flux' | 'pending' | 'selected' | 'caret';
+	kind: 'text' | 'flux' | 'fresh' | 'pending' | 'selected' | 'caret';
 	/** The characters of the stretch. */
 	text: string;
+	/** For `flux` and `fresh`: which colour of a scramble the stretch has at the moment, a whole number from 0 up to `TONES`. */
+	tone?: number;
 }
 
 /** The change of one line, split into what stays and what differs. */
@@ -365,5 +380,22 @@ export interface LoadOptions {
 	signal?: AbortSignal;
 }
 
+/** How a presentation is shown. */
+export interface ViewOptions extends PlayOptions {
+	/**
+	 * Whether the presentation takes the keyboard focus when it is
+	 * shown, so its keys work at once. It leaves the focus where it is
+	 * when something on the page already has it.
+	 */
+	focus?: boolean;
+	/**
+	 * How fast the changes of a move are shown, as a share of the usual
+	 * pace: at 0.5 everything takes twice as long, at 2 half as long.
+	 * 1 by default. A number below 0.1 counts as 0.1 and one above 10
+	 * as 10; anything that is not a number above zero counts as 1.
+	 */
+	speed?: number;
+}
+
 /** Options of `mount`. */
-export interface MountOptions extends LoadOptions, PlayOptions {}
+export interface MountOptions extends LoadOptions, ViewOptions {}

@@ -9,7 +9,7 @@ import { dirname, join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { applyParts, applyStep, countLines, countMarks, emptyPanes, linkMap, parseScenario, Player, replay, ScenarioError, trailOf, validateScenario } from '../src/index.mjs';
+import { applyParts, applyStep, countLines, countMarks, emptyPanes, linkMap, panesOn, parseScenario, Player, replay, ScenarioError, sideOf, trailOf, validateScenario } from '../src/index.mjs';
 import type { PaneState, PartRef, Scenario, ScenarioIssue, TrailStop } from '../src/index.mjs';
 
 /** Root of the `@hhhop/demo` package (this file runs from `dist/test`). */
@@ -23,6 +23,31 @@ function sample(): Scenario {
 /** Returns a fresh copy of the scenario that removes lines, as parsed JSON. */
 function removal(): Scenario {
 	return JSON.parse(readFileSync(join(PACKAGE_ROOT, 'scenarios', 'removal.json'), 'utf8')) as Scenario;
+}
+
+/** Returns a fresh copy of the scenario of several files, as parsed JSON. */
+function files(): Scenario {
+	return JSON.parse(readFileSync(join(PACKAGE_ROOT, 'scenarios', 'files.json'), 'utf8')) as Scenario;
+}
+
+/** Returns the ids of the panes of `panes` that hold a line: the files there are at the moment. */
+function filled(panes: PaneState[]): string[] {
+	return panes.filter((pane) => pane.lines.length > 0).map((pane) => pane.id);
+}
+
+/**
+ * Returns the sample scenario with a second pane on either side,
+ * `types` and `errors`, both empty until the step `limit` puts lines
+ * into them.
+ */
+function severalFiles(): Scenario {
+	const scenario = sample();
+	scenario.panes.splice(1, 0, { id: 'types', title: 'types.hhhop', language: 'hhhop', side: 'source' });
+	scenario.panes.push({ id: 'errors', title: 'errors.ts', language: 'ts' });
+	const diffs = scenario.steps['limit']?.diffs ?? {};
+	diffs['types'] = [{ op: 'insert', after: null, lines: [{ id: 'kind', text: 'type Kind string' }, '', '\tmaxLen 3'] }];
+	diffs['errors'] = [{ op: 'insert', after: null, lines: [{ text: 'export type Kind = string', from: ['kind'] }] }];
+	return scenario;
 }
 
 /** Returns the content of the pane `id` as one text. */
@@ -66,6 +91,38 @@ test('the removal scenario is valid and removes what it says', () => {
 	assert.ok(spec && code);
 	assert.deepEqual(spec.removed.map((line) => line.id), ['gap', 'toomuch', 'toomuch.prose']);
 	assert.deepEqual(code.removed.map((line) => line.id), ['ts.result', 'ts.gap', 'ts.limit', 'ts.ok']);
+});
+
+test('the scenario of several files is valid, and its files come and go', () => {
+	const scenario = files();
+	assert.deepEqual(validateScenario(scenario), []);
+	assert.deepEqual([panesOn(scenario, 'source'), panesOn(scenario, 'derived')], [['spec', 'types'], ['code', 'itemid', 'errors', 'result']]);
+
+	const start = replay(scenario, ['one-file']);
+	assert.deepEqual(filled(start), ['spec', 'code', 'itemid', 'errors']);
+
+	// Declarations that move to another file of the specification touch no line of the code and keep their links.
+	const split = replay(scenario, ['one-file', 'split']);
+	assert.deepEqual(filled(split), ['spec', 'types', 'code', 'itemid', 'errors']);
+	assert.deepEqual(countLines(scenario, [split]), { source: 10, sourcePanes: 2, derived: 0, derivedPanes: 0 });
+	assert.equal(textOf(split, 'spec'), [
+		'component Cart',
+		'\t~ Holds the products a user wants to buy.',
+		'',
+		'\top add(id ItemId)',
+		'\t\tthrows: TooMuch',
+	].join('\n'));
+	assert.deepEqual(linkMap(split).get('toomuch'), linkMap(start).get('toomuch'));
+	assert.deepEqual(linkMap(split).get('toomuch'), ['ts.limit', 'err.class']);
+
+	// A file goes with its last line, and another comes with its first.
+	const returned = replay(scenario, ['one-file', 'split', 'returned']);
+	assert.deepEqual(filled(returned), ['spec', 'types', 'code', 'itemid', 'result']);
+	assert.deepEqual(countLines(scenario, [returned]), { source: 2, sourcePanes: 1, derived: 10, derivedPanes: 3 });
+
+	const last = replay(scenario, ['one-file', 'split', 'returned', 'max-items']);
+	assert.deepEqual(countLines(scenario, [last]), { source: 3, sourcePanes: 2, derived: 2, derivedPanes: 1 });
+	assert.deepEqual([returned, last].map((panes) => countMarks(scenario, panes).map((mark) => mark.lines)), [[2], [1]]);
 });
 
 test('the start step builds the initial content from empty panes', () => {
@@ -176,6 +233,42 @@ test('lines keep their marks and origins, and a set replaces only what it names'
 	assert.deepEqual(code.lines.find((line) => line.id === 'ts.add')?.from, ['add', 'itemid']);
 });
 
+test('the last step of the sample takes a guess away, on either path', () => {
+	const full = replay(sample(), ['prose', 'item-id', 'limit', 'max-items']);
+	assert.equal(textOf(full, 'spec'), [
+		'const MAX_ITEMS integer = 50',
+		'',
+		'component Cart',
+		'\t~ Holds the products a user wants to buy.',
+		'',
+		'\top add(id ItemId) -> void on fail TooMuch',
+		'\t\tmust:',
+		'\t\t\tif the cart holds MAX_ITEMS products -> fail with TooMuch',
+		'',
+		'type ItemId string',
+		'\tmaxLen 10',
+		'\tstartsWith ITM',
+		'',
+		'error TooMuch',
+		'\t~ adding the product would exceed the cart\'s limit',
+	].join('\n'));
+	assert.equal(textOf(full, 'code').split('\n')[0], 'const MAX_ITEMS = 50');
+
+	for (const path of [['prose', 'item-id', 'limit', 'max-items'], ['prose', 'limit', 'max-items']]) {
+		const scenario = sample();
+		const before = replay(scenario, path.slice(0, -1));
+		const after = replay(scenario, path);
+		assert.deepEqual(countMarks(scenario, before).map((mark) => mark.lines), [2]);
+		assert.deepEqual(countMarks(scenario, after).map((mark) => mark.lines), [1]);
+		assert.deepEqual(after.find((pane) => pane.id === 'code')?.lines.find((line) => line.id === 'ts.limit'), {
+			id: 'ts.limit',
+			text: '\t\tif (this.items.length >= MAX_ITEMS) return { ok: false, error: \'TooMuch\' }',
+			marks: [],
+			from: ['add.full', 'toomuch'],
+		});
+	}
+});
+
 test('links join a line with its origins and with the lines made from it', () => {
 	const links = linkMap(replay(sample(), ['prose', 'item-id']));
 	assert.deepEqual(links.get('itemid'), ['~item-id/code/0', '~item-id/code/2', 'ts.add']);
@@ -211,7 +304,7 @@ test('the player moves forward along the transitions, back and to the start', ()
 
 	const last = player.advance('limit');
 	assert.deepEqual(last.path, ['prose', 'item-id', 'limit']);
-	assert.deepEqual(last.next, []);
+	assert.deepEqual(last.next, [{ id: 'max-items', name: 'Name the limit' }]);
 	assert.throws(() => player.advance('item-id'), /cannot be reached/);
 
 	const back = player.back();
@@ -223,25 +316,47 @@ test('the player moves forward along the transitions, back and to the start', ()
 
 test('the player counts the lines each step touched and the lines touched so far', () => {
 	const player = new Player(parseScenario(sample()));
-	assert.deepEqual(player.state.stepCount, { source: 0, derived: 0, panes: 0 });
-	assert.deepEqual(player.state.totalCount, { source: 0, derived: 0, panes: 0 });
+	assert.deepEqual(player.state.stepCount, { source: 0, sourcePanes: 0, derived: 0, derivedPanes: 0 });
+	assert.deepEqual(player.state.totalCount, { source: 0, sourcePanes: 0, derived: 0, derivedPanes: 0 });
 
 	const second = player.advance('item-id');
-	assert.deepEqual(second.stepCount, { source: 4, derived: 8, panes: 1 });
-	assert.deepEqual(second.totalCount, { source: 4, derived: 8, panes: 1 });
+	assert.deepEqual(second.stepCount, { source: 4, sourcePanes: 1, derived: 8, derivedPanes: 1 });
+	assert.deepEqual(second.totalCount, { source: 4, sourcePanes: 1, derived: 8, derivedPanes: 1 });
 
 	const last = player.advance('limit');
-	assert.deepEqual(last.stepCount, { source: 3, derived: 4, panes: 1 });
-	assert.deepEqual(last.totalCount, { source: 7, derived: 12, panes: 1 });
+	assert.deepEqual(last.stepCount, { source: 3, sourcePanes: 1, derived: 4, derivedPanes: 1 });
+	assert.deepEqual(last.totalCount, { source: 7, sourcePanes: 1, derived: 12, derivedPanes: 1 });
 
-	assert.deepEqual(player.back().totalCount, { source: 4, derived: 8, panes: 1 });
-	assert.deepEqual(player.restart().totalCount, { source: 0, derived: 0, panes: 0 });
+	assert.deepEqual(player.back().totalCount, { source: 4, sourcePanes: 1, derived: 8, derivedPanes: 1 });
+	assert.deepEqual(player.restart().totalCount, { source: 0, sourcePanes: 0, derived: 0, derivedPanes: 0 });
 });
 
 test('a removed line is counted and a blank one is not', () => {
 	const scenario = sample();
 	scenario.steps['limit']?.diffs['code']?.push({ op: 'remove', lines: ['ts.push', '~prose/code/1'] });
-	assert.deepEqual(countLines([replay(scenario, ['prose', 'limit'])]), { source: 3, derived: 5, panes: 1 });
+	assert.deepEqual(countLines(scenario, [replay(scenario, ['prose', 'limit'])]), { source: 3, sourcePanes: 1, derived: 5, derivedPanes: 1 });
+});
+
+test('a pane stands on the side it names, and without one the first pane is the source', () => {
+	const scenario = sample();
+	assert.deepEqual(scenario.panes.map((pane, index) => sideOf(pane, index)), ['source', 'derived']);
+	assert.deepEqual([panesOn(scenario, 'source'), panesOn(scenario, 'derived')], [['spec'], ['code']]);
+
+	const files = severalFiles();
+	assert.deepEqual(validateScenario(files), []);
+	assert.deepEqual([panesOn(files, 'source'), panesOn(files, 'derived')], [['spec', 'types'], ['code', 'errors']]);
+	files.panes[0]!.side = 'derived';
+	assert.deepEqual(panesOn(files, 'source'), ['types']);
+});
+
+test('the counter sets all source panes against all derived ones, and counts the panes touched on either side', () => {
+	const scenario = severalFiles();
+	assert.deepEqual(countLines(scenario, [replay(scenario, ['prose'])]), { source: 3, sourcePanes: 1, derived: 7, derivedPanes: 1 });
+	assert.deepEqual(countLines(scenario, [replay(scenario, ['prose', 'limit'])]), { source: 5, sourcePanes: 2, derived: 5, derivedPanes: 2 });
+
+	const player = new Player(parseScenario(scenario));
+	player.advance('item-id');
+	assert.deepEqual(player.advance('limit').totalCount, { source: 9, sourcePanes: 2, derived: 13, derivedPanes: 2 });
 });
 
 test('a step is applied part by part, and every part has its note and the place of it', () => {
@@ -306,12 +421,12 @@ test('as a tutorial the player enters a step at its first part and proceeds part
 	let state = player.advance('item-id');
 	assert.deepEqual(placeOf(state.part), { number: 1, count: 4, pane: 'spec', after: 'add' });
 	assert.deepEqual(state.next, []);
-	assert.deepEqual(state.stepCount, { source: 1, derived: 0, panes: 0 });
+	assert.deepEqual(state.stepCount, { source: 1, sourcePanes: 1, derived: 0, derivedPanes: 0 });
 	assert.throws(() => player.advance('limit'), /cannot be reached/);
 
 	state = player.proceed();
 	assert.equal(state.part?.number, 2);
-	assert.deepEqual(state.stepCount, { source: 4, derived: 0, panes: 0 });
+	assert.deepEqual(state.stepCount, { source: 4, sourcePanes: 1, derived: 0, derivedPanes: 0 });
 	player.proceed();
 	state = player.proceed();
 	assert.equal(state.part?.number, 4);
@@ -337,29 +452,49 @@ test('outside a tutorial the notes change nothing', () => {
 	assert.deepEqual(player.proceed(), state);
 });
 
+test('the player moves forward without a choice: to the first of the next steps, or to the next part', () => {
+	const player = new Player(parseScenario(sample()));
+	assert.equal(player.forward()?.stepId, 'item-id');
+	assert.equal(player.forward()?.stepId, 'limit');
+	assert.equal(player.forward()?.stepId, 'max-items');
+	assert.equal(player.forward(), undefined);
+	assert.deepEqual(player.state.path, ['prose', 'item-id', 'limit', 'max-items']);
+
+	// In a tutorial the parts of a step come first, then the step after it.
+	const tutor = new Player(parseScenario(sample()), { tutor: true });
+	const seen: string[] = [];
+	for (let state = tutor.forward(); state; state = tutor.forward()) seen.push(`${state.stepId} ${state.part?.number}/${state.part?.count}`);
+	assert.deepEqual(seen, [
+		'item-id 1/4', 'item-id 2/4', 'item-id 3/4', 'item-id 4/4',
+		'limit 1/4', 'limit 2/4', 'limit 3/4', 'limit 4/4',
+		'max-items 1/4', 'max-items 2/4', 'max-items 3/4', 'max-items 4/4',
+	]);
+});
+
 test('the trail lists every step with where it stands relative to the path taken', () => {
 	const player = new Player(parseScenario(sample()));
 	assert.deepEqual(player.state.trail, [
 		{ id: 'prose', name: 'Start', status: 'current' },
 		{ id: 'item-id', name: 'Tighten the Id type', status: 'ahead' },
 		{ id: 'limit', name: 'Return an error over the limit', status: 'ahead' },
+		{ id: 'max-items', name: 'Name the limit', status: 'ahead' },
 	]);
-	assert.deepEqual(statuses(player.advance('item-id').trail), ['prose: taken', 'item-id: current', 'limit: ahead']);
-	assert.deepEqual(statuses(player.advance('limit').trail), ['prose: taken', 'item-id: taken', 'limit: current']);
+	assert.deepEqual(statuses(player.advance('item-id').trail), ['prose: taken', 'item-id: current', 'limit: ahead', 'max-items: ahead']);
+	assert.deepEqual(statuses(player.advance('limit').trail), ['prose: taken', 'item-id: taken', 'limit: current', 'max-items: ahead']);
 
 	// A step left out on the way can no longer be reached.
 	player.restart();
-	assert.deepEqual(statuses(player.advance('limit').trail), ['prose: taken', 'item-id: skipped', 'limit: current']);
+	assert.deepEqual(statuses(player.advance('limit').trail), ['prose: taken', 'item-id: skipped', 'limit: current', 'max-items: ahead']);
 });
 
 test('the trail puts a step behind the steps that lead to it, whatever the order of the document', () => {
 	const scenario = sample();
 	scenario.steps = Object.fromEntries(Object.entries(scenario.steps).reverse());
-	assert.deepEqual(statuses(trailOf(scenario, ['prose'])), ['prose: current', 'item-id: ahead', 'limit: ahead']);
+	assert.deepEqual(statuses(trailOf(scenario, ['prose'])), ['prose: current', 'item-id: ahead', 'limit: ahead', 'max-items: ahead']);
 
 	// Steps as far from the start step as each other keep the order of the document.
 	scenario.steps['item-id']!.next = [];
-	assert.deepEqual(statuses(trailOf(scenario, ['prose', 'item-id'])), ['prose: taken', 'limit: skipped', 'item-id: current']);
+	assert.deepEqual(statuses(trailOf(scenario, ['prose', 'item-id'])), ['prose: taken', 'limit: skipped', 'item-id: current', 'max-items: skipped']);
 });
 
 test('the player returns to a step of the path and leaves the steps taken after it', () => {
@@ -429,6 +564,10 @@ test('validation reports a document of the wrong shape', () => {
 	assert.deepEqual(codes(validateScenario(null)), ['invalid-field']);
 	assert.deepEqual(codes(issuesAfter((scenario) => { (scenario as { format: string }).format = 'hhhop-demo/2'; })), ['unsupported-format']);
 	assert.deepEqual(codes(issuesAfter((scenario) => { scenario.panes.push({ id: 'spec', title: 'again', language: 'hhhop' }); })), ['duplicate-pane']);
+	const wrongSide = issuesAfter((scenario) => { (scenario.panes[1] as { side?: string }).side = 'left'; });
+	assert.deepEqual(wrongSide.map((issue) => [issue.code, issue.where]), [['invalid-field', 'panes[1].side']]);
+	const sourceBehind = issuesAfter((scenario) => { scenario.panes.push({ id: 'more', title: 'more.hhhop', language: 'hhhop', side: 'source' }); });
+	assert.deepEqual(sourceBehind.map((issue) => [issue.code, issue.where]), [['misplaced-pane', 'panes[2].side']]);
 	const unknownPane = issuesAfter((scenario) => { scenario.steps['limit']!.diffs['tests'] = []; });
 	assert.deepEqual(unknownPane.map((issue) => [issue.code, issue.where]), [['unknown-pane', 'steps.limit.diffs.tests']]);
 	const twoAnchors = issuesAfter((scenario) => {

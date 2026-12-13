@@ -1,5 +1,97 @@
 # Changelog — @hhhop/demo
 
+## 0.6.0 — 2026-12-13
+
+- A scenario can have several panes on either side: a pane names its
+  side as `side`, `source` for what the author writes and `derived`
+  for what follows from it. Without the field the first pane is the
+  source and every other one derived, as before, so the scenarios
+  written so far mean what they meant. The `source` panes come first
+  in the list; a document that puts one behind a `derived` pane is
+  rejected as `misplaced-pane`. `sideOf` and `panesOn` tell the side
+  of a pane and the panes of a side.
+- The counter sets all `source` panes against all `derived` ones.
+  With several `source` panes it counts their files instead of naming
+  one, e.g. `5 lines in 2 files → 5 lines in 2 files`. `countLines`
+  takes the scenario as its first argument, and a `LineCount` says
+  how many panes were touched on either side: `sourcePanes`, and
+  `derivedPanes` in place of `panes`.
+- A second sample scenario, `scenarios/files.json`, spreads the cart
+  over files: two of specification and, over its four steps, four of
+  code. Its second step moves a type and an error to a file of their
+  own and changes no line of the code, since all `.hhhop` files of a
+  directory are one specification. Its third step turns a thrown
+  error into a returned one, so the file with the exception class
+  goes and one with a result type comes; the last step changes two
+  files of the specification at once. A file is there while it holds
+  a line.
+- The panes stand on two sides, and a side shows one of its files at
+  a time, under the tabs of the files it has: a file has its tab
+  while it holds a line, so it comes with its first line and goes
+  with its last. A tab is a button that shows its file; on a side of
+  one file it is plain text, and the presentation looks as before. A
+  step forward lets a side show the first of its files that changed.
+  The tab of a file the last step touched carries a dot, and the tab
+  of a file out of sight that holds a line linked to the traced one
+  lights up; a pin or the keyboard brings such a file up. In a
+  tutorial the side shows the file of the note, and a file that has
+  just gone keeps its tab while its note stands in it. A side is as
+  tall as its tallest file, so it does not move when another file is
+  shown. The side, not the pane, is marked `is-working` now; the
+  title of a pane is a `demo-tab` in `demo-tabs`, and the label of
+  the work is `demo-side-status`. The test page plays the scenario
+  of several files, also as a tutorial.
+- After a move forward the files that change take their turns, in
+  the order of their tabs: the side shows the file, its change is
+  typed in or, in a file the AI writes, settles out of random
+  characters, and after a pause of half a second at the usual pace
+  the next file of the side follows. The moment of work comes once,
+  before the first file the AI writes. A file that loses its last
+  line is shown going and keeps its tab for the pause. In a tutorial
+  the side returns to the file of the note when the turns are over.
+  A click on a tab while the turns are still on ends them at once:
+  every file shows what it holds. A scenario with one file on either
+  side plays as before.
+
+## 0.5.0 — 2026-12-13
+
+- The pace of what a move shows can be set: the attribute `speed` of
+  `<hhhop-demo>`, or the option `speed` of `mount`, is a share of the
+  usual pace, so `speed="0.5"` makes the typing, the moment of work,
+  the scramble and the slides take twice as long. A number from 0.1
+  to 10 counts; anything that is not a number above zero means the
+  usual pace. The test page plays the sample scenario at half the
+  pace as well.
+- A line that settles in a pane the AI writes catches the eye: every
+  character of its new stretch, the random ones and the ones that
+  have settled already, takes a colour drawn at random that changes
+  with every random character, and so do the characters of a line
+  that dissolves. Once the line has settled it is plain text again,
+  so nothing coloured stays. A segment carries the colour as `tone`,
+  the new kind `fresh` is a settled character still in colour, and
+  the stylesheet gives the six colours their look by `data-tone`.
+
+## 0.4.0 — 2026-12-13
+
+- The sample scenario has a fourth step, `Name the limit`: the
+  specification gets the constant `MAX_ITEMS` and a `must:` line that
+  says when `add` fails, and the line of the code that held the
+  number 50 is no longer a guess. The legend drops from two guessed
+  lines to one there, on either path.
+- The name and the description of a step keep the room the tallest
+  of all steps needs, so the panes no longer jump when a step with a
+  longer description gives way to one with a shorter one. The texts
+  of all steps lie under the current one, invisible and hidden from
+  assistive technology.
+- The arrow keys move through a presentation that has the focus: the
+  right one leads on, to the next part of a tutorial or else to the
+  first of the next steps, and the left one leaves the current step.
+  A click anywhere in a presentation gives it the focus, and one in
+  the stage layout takes it when shown, unless something on the page
+  already has it. `Player.forward` makes the move forward, the option
+  `focus` of `mount` asks for the focus, and the buttons name their
+  keys in `aria-keyshortcuts`.
+
 ## 0.3.0 — 2026-12-13
 
 - A trail next to the buttons shows every step of the scenario as a

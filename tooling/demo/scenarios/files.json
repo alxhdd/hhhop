@@ -1,0 +1,150 @@
+{
+	"format": "hhhop-demo/1",
+	"id": "files",
+	"title": "A cart in several files",
+	"panes": [
+		{ "id": "spec", "title": "cart.hhhop", "language": "hhhop", "side": "source" },
+		{ "id": "types", "title": "types.hhhop", "language": "hhhop", "side": "source" },
+		{ "id": "code", "title": "cart.ts", "language": "ts", "side": "derived" },
+		{ "id": "itemid", "title": "item-id.ts", "language": "ts", "side": "derived" },
+		{ "id": "errors", "title": "errors.ts", "language": "ts", "side": "derived" },
+		{ "id": "result", "title": "result.ts", "language": "ts", "side": "derived" }
+	],
+	"marks": {
+		"guess": { "label": "Guessed by the AI" }
+	},
+	"start": "one-file",
+	"steps": {
+		"one-file": {
+			"name": "Start",
+			"description": "One file of specification, three files of code. The marked lines on the right are guesses of the implementor.",
+			"diffs": {
+				"spec": [
+					{ "op": "insert", "after": null, "lines": [
+						{ "id": "cart", "text": "component Cart" },
+						"\t~ Holds the products a user wants to buy.",
+						"",
+						{ "id": "add", "text": "\top add(id ItemId)" },
+						{ "id": "add.throws", "text": "\t\tthrows: TooMuch" },
+						{ "id": "gap.itemid", "text": "" },
+						{ "id": "itemid", "text": "type ItemId string" },
+						{ "id": "itemid.max", "text": "\tmaxLen 10" },
+						{ "id": "itemid.prefix", "text": "\tstartsWith ITM" },
+						{ "id": "gap.toomuch", "text": "" },
+						{ "id": "toomuch", "text": "error TooMuch" },
+						{ "id": "toomuch.when", "text": "\t~ adding the product would exceed the cart's limit" }
+					] }
+				],
+				"code": [
+					{ "op": "insert", "after": null, "lines": [
+						"import type { ItemId } from './item-id'",
+						{ "id": "ts.import", "text": "import { TooMuch } from './errors'" },
+						"",
+						{ "id": "ts.cart", "text": "export class Cart {", "from": ["cart"] },
+						{ "id": "ts.items", "text": "\tprivate items: ItemId[] = []", "marks": ["guess"] },
+						"",
+						{ "id": "ts.add", "text": "\tpublic add(id: ItemId): void {", "from": ["add", "itemid"] },
+						{ "id": "ts.limit", "text": "\t\tif (this.items.length >= 50) throw new TooMuch()", "marks": ["guess"], "from": ["add", "toomuch"] },
+						{ "id": "ts.push", "text": "\t\tthis.items.push(id)", "from": ["add"] },
+						"\t}",
+						"}"
+					] }
+				],
+				"itemid": [
+					{ "op": "insert", "after": null, "lines": [
+						{ "text": "export type ItemId = string & { readonly brand: 'ItemId' }", "from": ["itemid"] },
+						"",
+						{ "text": "export function toItemId(value: string): ItemId {", "from": ["itemid"] },
+						{ "text": "\tif (value.length > 10) throw new RangeError('ItemId: longer than 10 characters')", "from": ["itemid.max"] },
+						{ "text": "\tif (!value.startsWith('ITM')) throw new RangeError('ItemId: does not start with ITM')", "from": ["itemid.prefix"] },
+						"\treturn value as ItemId",
+						"}"
+					] }
+				],
+				"errors": [
+					{ "op": "insert", "after": null, "lines": [
+						{ "id": "err.class", "text": "export class TooMuch extends Error {", "from": ["toomuch"] },
+						{ "id": "err.init", "text": "\tpublic constructor() {" },
+						{ "id": "err.super", "text": "\t\tsuper(\"adding the product would exceed the cart's limit\")", "from": ["toomuch.when"] },
+						{ "id": "err.init.end", "text": "\t}" },
+						{ "id": "err.end", "text": "}" }
+					] }
+				]
+			},
+			"next": ["split"]
+		},
+		"split": {
+			"name": "Split the specification",
+			"description": "The type and the error move to a file of their own. All .hhhop files of a directory are read as one specification, so not a line of the code changes.",
+			"diffs": {
+				"spec": [
+					{ "op": "remove", "lines": ["gap.itemid", "itemid", "itemid.max", "itemid.prefix", "gap.toomuch", "toomuch", "toomuch.when"], "note": "The type and the error leave the file of the component." }
+				],
+				"types": [
+					{ "op": "insert", "after": null, "note": "They land in a new file. The implementor reads both files as one specification, so the code stays as it is.", "lines": [
+						{ "id": "itemid", "text": "type ItemId string" },
+						{ "id": "itemid.max", "text": "\tmaxLen 10" },
+						{ "id": "itemid.prefix", "text": "\tstartsWith ITM" },
+						"",
+						{ "id": "toomuch", "text": "error TooMuch" },
+						{ "id": "toomuch.when", "text": "\t~ adding the product would exceed the cart's limit" }
+					] }
+				]
+			},
+			"next": ["returned"]
+		},
+		"returned": {
+			"name": "Return the error",
+			"description": "The cart no longer throws: add returns a result the caller has to check. One file of the code goes and another comes.",
+			"diffs": {
+				"spec": [
+					{ "op": "set", "line": "add", "replace": { "find": ")", "with": ") -> void on fail TooMuch" }, "note": "The header of the operation names the error it may return." },
+					{ "op": "remove", "lines": ["add.throws"], "note": "The line that let it throw goes." }
+				],
+				"code": [
+					{ "op": "set", "line": "ts.import", "text": "import type { Result } from './result'", "note": "The cart imports a result type in place of the exception." },
+					{ "op": "set", "line": "ts.add", "replace": { "find": "): void {", "with": "): Result<void, 'TooMuch'> {" } },
+					{ "op": "set", "line": "ts.limit", "replace": { "find": "throw new TooMuch()", "with": "return { ok: false, error: 'TooMuch' }" }, "note": "The throw becomes a failure the caller has to check. The limit itself, 50, is still a guess." },
+					{ "op": "insert", "after": "ts.push", "lines": [
+						{ "text": "\t\treturn { ok: true, value: undefined }", "from": ["add"] }
+					] }
+				],
+				"errors": [
+					{ "op": "remove", "lines": ["err.class", "err.init", "err.super", "err.init.end", "err.end"], "note": "Nothing throws TooMuch any more, so the file with the exception class goes." }
+				],
+				"result": [
+					{ "op": "insert", "after": null, "note": "A file with the result type comes instead.", "lines": [
+						{ "text": "export type Result<T, E> = { ok: true; value: T } | { ok: false; error: E }", "from": ["add"] }
+					] }
+				]
+			},
+			"next": ["max-items"]
+		},
+		"max-items": {
+			"name": "Name the limit",
+			"description": "The limit gets a name and a value, written in two files of the specification, so the implementor has one guess less to make.",
+			"diffs": {
+				"spec": [
+					{ "op": "insert", "after": "add", "note": "The operation says when it fails: at MAX_ITEMS products.", "lines": [
+						"\t\tmust:",
+						{ "id": "add.full", "text": "\t\t\tif the cart holds MAX_ITEMS products -> fail with TooMuch" }
+					] }
+				],
+				"types": [
+					{ "op": "insert", "after": null, "note": "The constant it names is declared next to the types.", "lines": [
+						{ "id": "maxitems", "text": "const MAX_ITEMS integer = 50" },
+						""
+					] }
+				],
+				"code": [
+					{ "op": "insert", "before": "ts.cart", "note": "The implementor copies the constant.", "lines": [
+						{ "text": "const MAX_ITEMS = 50", "from": ["maxitems"] },
+						""
+					] },
+					{ "op": "set", "line": "ts.limit", "replace": { "find": "50", "with": "MAX_ITEMS" }, "marks": [], "from": ["add.full", "toomuch"], "note": "The line is no longer a guess: its number comes from the specification." }
+				]
+			},
+			"next": []
+		}
+	}
+}

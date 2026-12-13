@@ -11,15 +11,22 @@ const GLYPHS = 'abcdefghijklmnopqrstuvwxyz0123456789';
 const SCRAMBLED = /[A-Za-z0-9]/;
 /** Share of a scramble that passes before the first character settles. */
 const SETTLE_START = 0.3;
+/** How many colours a scramble draws from; the stylesheet gives each its look, as `data-tone` from 0 up. */
+export const TONES = 6;
 
-/** Joins neighbouring segments of one kind and drops the empty ones; a caret has no text and stays. */
+/** Draws one of the colours of a scramble with `random`, which returns numbers from 0 up to 1. */
+function toneOf(random: () => number): number {
+	return Math.floor(random() * TONES);
+}
+
+/** Joins neighbouring segments of one kind and one colour and drops the empty ones; a caret has no text and stays. */
 function merge(segments: readonly Segment[]): Segment[] {
 	const merged: Segment[] = [];
 	for (const segment of segments) {
 		const last = merged[merged.length - 1];
 		if (segment.kind === 'caret') merged.push(segment);
 		else if (segment.text === '') continue;
-		else if (last && last.kind === segment.kind) merged[merged.length - 1] = { kind: last.kind, text: last.text + segment.text };
+		else if (last && last.kind === segment.kind && last.tone === segment.tone) merged[merged.length - 1] = { ...last, text: last.text + segment.text };
 		else merged.push(segment);
 	}
 	return merged;
@@ -101,14 +108,18 @@ export function settleTimes(text: string, random: () => number): number[] {
  * Returns what a line shows at the share `progress` of scrambling
  * `change`: the new stretch stands in place of the old one, and every
  * letter and digit of it that has not settled, by `times`, is a random
- * character drawn with `random`.
+ * character drawn with `random`. Until the scramble is over every
+ * character of the new stretch but the blank ones has a colour drawn
+ * with `random` too, so the stretch catches the eye however short it
+ * is; at `progress` 1 the line is plain text.
  */
 export function scrambled(change: LineChange, times: readonly number[], progress: number, random: () => number): Segment[] {
 	const segments: Segment[] = [{ kind: 'text', text: change.head }];
 	for (let index = 0; index < change.fresh.length; index++) {
 		const char = change.fresh.charAt(index);
-		if (progress >= (times[index] ?? 0) || !SCRAMBLED.test(char)) segments.push({ kind: 'text', text: char });
-		else segments.push({ kind: 'flux', text: GLYPHS.charAt(Math.floor(random() * GLYPHS.length)) });
+		if (progress >= 1 || char.trim() === '') segments.push({ kind: 'text', text: char });
+		else if (progress >= (times[index] ?? 0) || !SCRAMBLED.test(char)) segments.push({ kind: 'fresh', text: char, tone: toneOf(random) });
+		else segments.push({ kind: 'flux', text: GLYPHS.charAt(Math.floor(random() * GLYPHS.length)), tone: toneOf(random) });
 	}
 	segments.push({ kind: 'text', text: change.tail });
 	return merge(segments);
@@ -118,14 +129,15 @@ export function scrambled(change: LineChange, times: readonly number[], progress
  * Returns what a whole line that goes from a scrambled pane shows at
  * the share `progress` of dissolving: the letters and digits of `text`
  * turn into random characters drawn with `random`, the last ones
- * first, each at one minus its time in `times`.
+ * first, each at one minus its time in `times`, and each in a colour
+ * drawn with `random` too.
  */
 export function dissolved(text: string, times: readonly number[], progress: number, random: () => number): Segment[] {
 	const segments: Segment[] = [];
 	for (let index = 0; index < text.length; index++) {
 		const char = text.charAt(index);
 		if (progress < 1 - (times[index] ?? 0) || !SCRAMBLED.test(char)) segments.push({ kind: 'text', text: char });
-		else segments.push({ kind: 'flux', text: GLYPHS.charAt(Math.floor(random() * GLYPHS.length)) });
+		else segments.push({ kind: 'flux', text: GLYPHS.charAt(Math.floor(random() * GLYPHS.length)), tone: toneOf(random) });
 	}
 	return merge(segments);
 }

@@ -6,8 +6,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { changeOf, dissolved, erased, picked, scrambled, settleTimes, typed } from '../src/effects.mjs';
-import { planReveal } from '../src/reveal.mjs';
+import { changeOf, dissolved, erased, picked, scrambled, settleTimes, TONES, typed } from '../src/effects.mjs';
+import { MAX_SPEED, MIN_SPEED, planReveal, speedOf } from '../src/reveal.mjs';
 import type { Segment } from '../src/index.mjs';
 
 /** Returns the characters `segments` show, whatever their kind. */
@@ -140,4 +140,52 @@ test('a lot of typing is sped up to fit the limit', () => {
 	const [long] = planReveal('type', [{ id: 'long', from: '', to: 'x'.repeat(500) }], () => 0);
 	assert.ok(long);
 	assert.equal(long.end - long.start, 2000);
+});
+
+test('the pace is a number above zero, kept in its range; anything else is the usual pace', () => {
+	assert.equal(speedOf(0.5), 0.5);
+	assert.equal(speedOf('0.5'), 0.5);
+	assert.equal(speedOf(' 2 '), 2);
+	assert.equal(speedOf(1e-9), MIN_SPEED);
+	assert.equal(speedOf('1000'), MAX_SPEED);
+	for (const value of [undefined, null, '', ' ', 'fast', '0', 0, -1, NaN, Infinity]) assert.equal(speedOf(value), 1);
+});
+
+test('while a line settles its new stretch is coloured, and once it has settled nothing is', () => {
+	const change = changeOf('if (count >= 50) fail()', 'if (count >= MAX_ITEMS) fail()');
+	const times = settleTimes(change.fresh, () => 0.5);
+	/** Returns numbers that go round 0, 0.2, 0.4, 0.6 and 0.8, so that neighbours differ. */
+	const cycle = (): (() => number) => {
+		let calls = 0;
+		return () => (calls++ % 5) / 5;
+	};
+
+	const start = scrambled(change, times, 0, cycle());
+	assert.deepEqual(start[0], { kind: 'text', text: 'if (count >= ' });
+	assert.deepEqual(start[start.length - 1], { kind: 'text', text: ') fail()' });
+	const coloured = start.slice(1, -1);
+	assert.equal(textOf(coloured).length, 'MAX_ITEMS'.length);
+	assert.ok(coloured.every((segment) => (segment.kind === 'flux' || segment.kind === 'fresh') && Number.isInteger(segment.tone) && (segment.tone ?? -1) >= 0 && (segment.tone ?? TONES) < TONES));
+	// The underscore is not scrambled: it shows as itself, coloured.
+	assert.ok(coloured.some((segment) => segment.kind === 'fresh' && segment.text === '_'));
+	assert.ok(new Set(coloured.map((segment) => segment.tone)).size > 1);
+
+	// Late in the scramble every character has settled and is still coloured.
+	const late = scrambled(change, times, 0.99, cycle()).slice(1, -1);
+	assert.equal(textOf(late), 'MAX_ITEMS');
+	assert.ok(late.every((segment) => segment.kind === 'fresh' && segment.tone !== undefined));
+
+	assert.deepEqual(scrambled(change, times, 1, cycle()), [{ kind: 'text', text: 'if (count >= MAX_ITEMS) fail()' }]);
+});
+
+test('blank characters of a new stretch are not coloured, and a line that goes is coloured where it dissolves', () => {
+	const change = changeOf('', 'a b');
+	assert.deepEqual(scrambled(change, [0, 0, 0], 0.5, () => 0.5), [
+		{ kind: 'fresh', text: 'a', tone: 3 },
+		{ kind: 'text', text: ' ' },
+		{ kind: 'fresh', text: 'b', tone: 3 },
+	]);
+	const text = 'ok: true';
+	const gone = dissolved(text, settleTimes(text, () => 0.5), 1, () => 0.5);
+	assert.deepEqual(gone.map((segment) => [segment.kind, segment.tone]), [['flux', 3], ['text', undefined], ['flux', 3]]);
 });

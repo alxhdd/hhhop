@@ -29,8 +29,24 @@ const SCRAMBLE_DURATION = 650;
 const SCRAMBLE_STAGGER = 45;
 /** The longest the last scrambled line may start after the first, in milliseconds; with more lines they start closer together. */
 const STAGGER_LIMIT = 500;
-/** Time a random character stays before another replaces it, in milliseconds. */
+/** Time a random character stays before another replaces it, in milliseconds; the speed of a presentation does not change it. */
 const FLUX_INTERVAL = 45;
+/** The slowest pace a presentation plays at, as a share of the usual one. */
+export const MIN_SPEED = 0.1;
+/** The fastest pace a presentation plays at, as a share of the usual one. */
+export const MAX_SPEED = 10;
+
+/**
+ * Returns the pace `value` asks for, as a share of the usual one: a
+ * number, or the text of one as an attribute holds it, brought into the
+ * range from `MIN_SPEED` to `MAX_SPEED`. Anything that is not a number
+ * above zero asks for the usual pace, 1.
+ */
+export function speedOf(value: number | string | null | undefined): number {
+	const speed = typeof value === 'string' ? (value.trim() === '' ? NaN : Number(value)) : (value ?? NaN);
+	if (!Number.isFinite(speed) || speed <= 0) return 1;
+	return Math.min(Math.max(speed, MIN_SPEED), MAX_SPEED);
+}
 
 /**
  * Lays `items` out in time for `effect`. Scrambled lines start shortly
@@ -89,6 +105,8 @@ export class Reveal {
 	private readonly drop: (ids: string[]) => void;
 	/** Called once the effect is over. */
 	private readonly done: () => void;
+	/** How fast the effect plays, as a share of the pace the plan is laid out for. */
+	private readonly speed: number;
 	/** For every line of the plan, a key of what it showed last, so a line is redrawn only when that changes. */
 	private readonly shown: string[] = [];
 	/** The moment the effect started, on the clock of `performance.now`. */
@@ -101,14 +119,16 @@ export class Reveal {
 	 * line and what the line shows whenever that changes, `drop` with
 	 * the ids of whole lines the moment a typed pane deletes them, and
 	 * `done` once when the effect is over; a stopped effect never
-	 * calls it.
+	 * calls it. The effect plays at `speed`, a share of its usual pace
+	 * (see `speedOf`).
 	 */
-	public constructor(effect: EffectKind, items: readonly RevealItem[], show: (id: string, segments: Segment[]) => void, drop: (ids: string[]) => void, done: () => void) {
+	public constructor(effect: EffectKind, items: readonly RevealItem[], show: (id: string, segments: Segment[]) => void, drop: (ids: string[]) => void, done: () => void, speed = 1) {
 		this.effect = effect;
 		this.plan = planReveal(effect, items, Math.random);
 		this.show = show;
 		this.drop = drop;
 		this.done = done;
+		this.speed = speedOf(speed);
 	}
 
 	/** Starts the effect: the lines show their first state at once. With nothing to play the effect is over at once. */
@@ -128,9 +148,9 @@ export class Reveal {
 		this.request = undefined;
 	}
 
-	/** Draws the frame of the moment `now` and asks for the next one, or ends the effect. */
+	/** Draws the frame of the moment `now` and asks for the next one, or ends the effect. The time of the plan passes `speed` times as fast as the time of the clock. */
 	private step(now: number): void {
-		const elapsed = now - this.started;
+		const elapsed = (now - this.started) * this.speed;
 		this.draw(elapsed);
 		const end = (this.plan[this.plan.length - 1]?.end ?? 0) + (this.effect === 'type' ? LINE_PAUSE : 0);
 		if (elapsed < end) {
@@ -184,6 +204,6 @@ export class Reveal {
 		// Until its turn a new line takes its room unseen and any other shows what it had.
 		if (elapsed < item.start) return ['before', () => [item.from === '' ? { kind: 'pending', text: item.to } : { kind: 'text', text: item.from }]];
 		const progress = (elapsed - item.start) / (item.end - item.start);
-		return [`flux ${Math.floor(elapsed / FLUX_INTERVAL)}`, () => (item.removed ? dissolved(item.from, item.times, progress, Math.random) : scrambled(item.change, item.times, progress, Math.random))];
+		return [`flux ${Math.floor(elapsed / this.speed / FLUX_INTERVAL)}`, () => (item.removed ? dissolved(item.from, item.times, progress, Math.random) : scrambled(item.change, item.times, progress, Math.random))];
 	}
 }

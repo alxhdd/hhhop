@@ -5,6 +5,7 @@
  */
 
 import { applyStep, DiffError, emptyPanes, GENERATED_ID_PREFIX } from './apply.mjs';
+import { sideOf } from './sides.mjs';
 import type { PaneState, Scenario, ScenarioFormat, ScenarioIssue } from './types.mjs';
 
 /** Format tag this version of the engine reads. */
@@ -149,6 +150,7 @@ function checkShape(issues: ScenarioIssue[], value: unknown): void {
 	const panes = value['panes'];
 	if (!Array.isArray(panes) || panes.length === 0) report(issues, 'invalid-field', 'panes', 'must be a non-empty list');
 	else {
+		let derivedSeen = false;
 		panes.forEach((pane: unknown, index) => {
 			const where = `panes[${index}]`;
 			if (!isRecord(pane)) {
@@ -156,6 +158,10 @@ function checkShape(issues: ScenarioIssue[], value: unknown): void {
 				return;
 			}
 			for (const key of ['id', 'title', 'language']) checkText(issues, pane[key], `${where}.${key}`);
+			const side = pane['side'];
+			if (side !== undefined && side !== 'source' && side !== 'derived') report(issues, 'invalid-field', `${where}.side`, 'must be "source" or "derived"');
+			else if (sideOf({ side }, index) === 'derived') derivedSeen = true;
+			else if (derivedSeen) report(issues, 'misplaced-pane', `${where}.side`, 'a source pane must not stand behind a derived one');
 			const id = pane['id'];
 			if (typeof id !== 'string') return;
 			if (paneIds.has(id)) report(issues, 'duplicate-pane', `${where}.id`, `the pane "${id}" is declared twice`);

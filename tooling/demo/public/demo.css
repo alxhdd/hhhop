@@ -1,5 +1,6 @@
 /* Stylesheet of the hhhop presentation engine and of its test page.
-   The colours are the design tokens of the hhhop site. */
+   The colours are the design tokens of the hhhop site; --sky, --violet
+   and --sun are here for the scramble alone. */
 
 :root {
 	--bg: #08121F;
@@ -16,6 +17,9 @@
 	--on-accent: #06141C;
 	--guess: #FFB86B;
 	--danger: #FF8FB7;
+	--sky: #7CC4FF;
+	--violet: #B9A2FF;
+	--sun: #F2E36B;
 	--font-sans: system-ui, sans-serif;
 	--font-mono: ui-monospace, 'JetBrains Mono', monospace;
 }
@@ -55,6 +59,13 @@ hhhop-demo {
 	display: block;
 }
 
+/* A click inside the presentation gives it the focus, so its arrow
+   keys are heard. It is not a stop of the Tab key and shows no outline. */
+
+.demo:focus {
+	outline: none;
+}
+
 .demo-title {
 	margin: 0 0 16px;
 	font-size: 20px;
@@ -68,45 +79,128 @@ hhhop-demo {
 	align-items: stretch;
 }
 
-.demo-pane {
-	margin: 0;
+/* A side of the presentation: the source files or the files derived
+   from them, each in a pane, one pane shown at a time. The panes of a
+   side lie in the same cell, so the side is as tall as its tallest
+   file and stays so whichever file is shown. */
+
+.demo-side {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	grid-template-rows: auto minmax(0, 1fr);
 	border: 1px solid var(--edge);
 	border-radius: 6px;
 	background: var(--surface-code);
 	color: var(--text-code);
 }
 
-.demo-pane:first-child {
+.demo-side[data-side="source"] {
 	border-color: var(--edge-spec);
 	background: var(--surface-spec);
 }
 
-.demo-pane-title {
+.demo-pane {
+	grid-area: 2 / 1;
+	min-width: 0;
+	margin: 0;
+}
+
+.demo-pane:not(.is-shown) {
+	visibility: hidden;
+}
+
+/* The tabs of a side: one for every file there is at the moment. On a
+   side of several files a tab is a button; the one of the file shown
+   is underlined, the one of a file the last step touched carries a
+   dot, and the one of a file out of sight that holds a linked line
+   lights up. */
+
+.demo-tabs {
 	position: relative;
 	display: flex;
-	align-items: center;
+	flex-wrap: wrap;
 	min-height: 44px;
-	padding: 0 20px;
+	padding: 0 8px;
 	border-bottom: 1px solid var(--hairline);
 	overflow: hidden;
 	color: var(--text-3);
 	font: 13px var(--font-mono);
 }
 
-/* A pane that is about to change shows for a moment that it is being
-   worked on: a label in its title, a light that runs under the title,
-   and its lines step back. */
-
-.demo-pane-status {
+.demo-tab {
+	position: relative;
 	display: flex;
 	align-items: center;
 	gap: 8px;
-	margin-left: auto;
+	min-height: 44px;
+	margin: 0;
+	padding: 0 12px;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+}
+
+.demo-tab[hidden] {
+	display: none;
+}
+
+button.demo-tab {
+	cursor: pointer;
+}
+
+button.demo-tab:hover,
+button.demo-tab[aria-pressed="true"] {
+	color: var(--text);
+}
+
+button.demo-tab[aria-pressed="true"]::after {
+	content: "";
+	position: absolute;
+	right: 12px;
+	bottom: 0;
+	left: 12px;
+	height: 2px;
+	background: var(--accent);
+}
+
+button.demo-tab.is-touched::before {
+	content: "";
+	width: 6px;
+	height: 6px;
+	border-radius: 50%;
+	background: var(--accent);
+}
+
+button.demo-tab.is-linked {
+	background: rgba(94, 230, 193, 0.22);
+	color: var(--accent);
+}
+
+button.demo-tab:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: -2px;
+}
+
+/* A side whose files are about to change shows for a moment that they
+   are being worked on: a label over the end of its tabs, a light that
+   runs under them, and its lines step back. */
+
+.demo-side-status {
+	position: absolute;
+	top: 0;
+	right: 0;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	height: 44px;
+	padding: 0 20px 0 12px;
+	background: var(--surface-code);
 	color: var(--accent);
 	visibility: hidden;
 }
 
-.demo-pane-status::before {
+.demo-side-status::before {
 	content: "";
 	width: 8px;
 	height: 8px;
@@ -114,11 +208,11 @@ hhhop-demo {
 	background: var(--accent);
 }
 
-.demo-pane.is-working .demo-pane-status {
+.demo-side.is-working .demo-side-status {
 	visibility: visible;
 }
 
-.demo-pane.is-working .demo-pane-title::after {
+.demo-side.is-working .demo-tabs::after {
 	content: "";
 	position: absolute;
 	bottom: 0;
@@ -128,7 +222,7 @@ hhhop-demo {
 	background: linear-gradient(90deg, transparent, var(--accent), transparent);
 }
 
-.demo-pane.is-working .demo-line {
+.demo-side.is-working .demo-line {
 	opacity: 0.55;
 }
 
@@ -157,8 +251,8 @@ hhhop-demo {
 	background: rgba(143, 166, 176, 0.14);
 }
 
-/* In the first pane a line that goes is marked by its selection alone. */
-.demo-pane:not(:first-child) .demo-line.is-removed {
+/* In a source file a line that goes is marked by its selection alone. */
+.demo-side[data-side="derived"] .demo-line.is-removed {
 	border-left-color: var(--danger);
 	background: rgba(255, 143, 183, 0.12);
 }
@@ -274,6 +368,26 @@ hhhop-demo {
 
 .demo-step-description {
 	margin: 4px 0 0;
+}
+
+/* The name and the description of a step stand in a box as tall as
+   the tallest of all steps makes it, so the panes below do not move
+   from step to step: the texts of all steps lie in the same cell,
+   and only the current one shows. */
+
+.demo-reserve {
+	display: grid;
+}
+
+.demo-reserve > * {
+	grid-area: 1 / 1;
+	min-width: 0;
+}
+
+.demo-ghost {
+	visibility: hidden;
+	pointer-events: none;
+	user-select: none;
 }
 
 /* The counter keeps its height while empty, at the start step, so the
@@ -536,6 +650,10 @@ hhhop-demo[layout="stage"] .demo-line {
 		min-height: 0;
 	}
 
+	hhhop-demo[layout="stage"] .demo-side {
+		min-height: 0;
+	}
+
 	hhhop-demo[layout="stage"] .demo-pane {
 		display: flex;
 		flex-direction: column;
@@ -562,6 +680,40 @@ hhhop-demo[layout="stage"] .demo-line {
 	color: var(--text-3);
 }
 
+/* While a line settles in a pane the AI writes, its new characters
+   take colours the view draws at random, anew with every random
+   character; once the line has settled it is plain text again. */
+
+.demo-flux[data-tone="0"],
+.demo-fresh[data-tone="0"] {
+	color: var(--accent);
+}
+
+.demo-flux[data-tone="1"],
+.demo-fresh[data-tone="1"] {
+	color: var(--guess);
+}
+
+.demo-flux[data-tone="2"],
+.demo-fresh[data-tone="2"] {
+	color: var(--danger);
+}
+
+.demo-flux[data-tone="3"],
+.demo-fresh[data-tone="3"] {
+	color: var(--sky);
+}
+
+.demo-flux[data-tone="4"],
+.demo-fresh[data-tone="4"] {
+	color: var(--violet);
+}
+
+.demo-flux[data-tone="5"],
+.demo-fresh[data-tone="5"] {
+	color: var(--sun);
+}
+
 .demo-selected {
 	background: rgba(238, 245, 242, 0.25);
 }
@@ -583,7 +735,9 @@ hhhop-demo[layout="stage"] .demo-line {
 }
 
 /* A line that stays slides from its old place, which the view gives
-   as --demo-shift; so does a note. A new note fades in. */
+   as --demo-shift; so does a note. A new note fades in, and so does
+   the tab of a new file. All take their usual time divided by
+   --demo-speed, the pace the view gives. */
 
 @keyframes demo-slide {
 	from {
@@ -619,14 +773,18 @@ hhhop-demo[layout="stage"] .demo-line {
 	}
 
 	.demo-note {
-		animation: demo-appear 240ms ease-out backwards;
+		animation: demo-appear calc(240ms / var(--demo-speed, 1)) ease-out backwards;
 	}
 
-	.demo-pane.is-working .demo-pane-title::after {
+	button.demo-tab {
+		animation: demo-appear calc(240ms / var(--demo-speed, 1)) ease-out backwards;
+	}
+
+	.demo-side.is-working .demo-tabs::after {
 		animation: demo-run 900ms linear infinite;
 	}
 
-	.demo-pane.is-working .demo-pane-status::before {
+	.demo-side.is-working .demo-side-status::before {
 		animation: demo-pulse 450ms ease-in-out infinite;
 	}
 
@@ -636,12 +794,12 @@ hhhop-demo[layout="stage"] .demo-line {
 
 	.demo-line.is-moved,
 	.demo-note.is-moved {
-		animation: demo-slide 320ms ease-out backwards;
+		animation: demo-slide calc(320ms / var(--demo-speed, 1)) ease-out backwards;
 	}
 
 	/* A guessed line that slides keeps wavering. */
 	.demo-line[data-marks~="guess"].is-moved {
-		animation: demo-slide 320ms ease-out backwards, demo-waver 1.8s ease-in-out infinite alternate;
+		animation: demo-slide calc(320ms / var(--demo-speed, 1)) ease-out backwards, demo-waver 1.8s ease-in-out infinite alternate;
 	}
 
 	hhhop-demo[layout="stage"] .demo-lines {

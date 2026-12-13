@@ -9,12 +9,17 @@
  * It draws into the light DOM, so the stylesheet of the page styles it.
  * With the attribute `tutor`, read when the scenario is loaded, the
  * presentation is a tutorial: a step comes part by part, each with its
- * note.
+ * note. With `layout="stage"`, read then too, the presentation takes
+ * the keyboard focus when it is shown, so its arrow keys work at once.
+ * The attribute `speed`, read then as well, sets the pace of what a
+ * move shows, as a share of the usual one: `speed="0.5"` takes twice
+ * as long.
  *
  * The class extends `HTMLElement`, so this module loads only in a
  * browser.
  */
 
+import { speedOf } from './reveal.mjs';
 import { mount } from './view.mjs';
 
 /** Name of the custom element. */
@@ -58,7 +63,7 @@ export class HhhopDemoElement extends HTMLElement {
 		if (source === undefined) return;
 		const controller = new AbortController();
 		this.loading = controller;
-		void mount(this, source, { signal: controller.signal, tutor: this.hasAttribute('tutor') }).finally(() => {
+		void mount(this, source, { signal: controller.signal, tutor: this.hasAttribute('tutor'), focus: this.getAttribute('layout') === 'stage', speed: speedOf(this.getAttribute('speed')) }).finally(() => {
 			if (this.loading === controller) this.loading = undefined;
 		});
 	}

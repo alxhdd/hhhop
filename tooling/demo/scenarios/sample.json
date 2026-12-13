@@ -1,7 +1,7 @@
 {
 	"format": "hhhop-demo/1",
 	"id": "sample",
-	"title": "A cart in three steps",
+	"title": "A cart in four steps",
 	"panes": [
 		{ "id": "spec", "title": "cart.hhhop", "language": "hhhop" },
 		{ "id": "code", "title": "cart.ts", "language": "ts" }
@@ -90,6 +90,30 @@
 					{ "op": "insert", "after": "ts.push", "lines": [
 						{ "text": "\t\treturn { ok: true }", "from": ["add"] }
 					] }
+				]
+			},
+			"next": ["max-items"]
+		},
+		"max-items": {
+			"name": "Name the limit",
+			"description": "The limit gets a name and a value in the specification, so the implementor has one guess less to make.",
+			"diffs": {
+				"spec": [
+					{ "op": "insert", "after": null, "note": "The specification states the limit as a constant.", "lines": [
+						{ "id": "maxitems", "text": "const MAX_ITEMS integer = 50" },
+						""
+					] },
+					{ "op": "insert", "after": "add", "note": "The operation says when it fails: at MAX_ITEMS products.", "lines": [
+						"\t\tmust:",
+						{ "id": "add.full", "text": "\t\t\tif the cart holds MAX_ITEMS products -> fail with TooMuch" }
+					] }
+				],
+				"code": [
+					{ "op": "insert", "after": null, "note": "The implementor copies the constant.", "lines": [
+						{ "text": "const MAX_ITEMS = 50", "from": ["maxitems"] },
+						""
+					] },
+					{ "op": "set", "line": "ts.limit", "replace": { "find": "50", "with": "MAX_ITEMS" }, "marks": [], "from": ["add.full", "toomuch"], "note": "The line is no longer a guess: its number comes from the specification." }
 				]
 			},
 			"next": []

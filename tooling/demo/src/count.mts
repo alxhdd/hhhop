@@ -1,9 +1,10 @@
 /**
- * Counting what steps did: how many lines they touched in the first
- * pane and how many in the others, and how many lines carry each mark
- * of the legend. Nothing here touches the DOM.
+ * Counting what steps did: how many lines they touched in the `source`
+ * panes and how many in the `derived` ones, and how many lines carry
+ * each mark of the legend. Nothing here touches the DOM.
  */
 
+import { panesOn } from './sides.mjs';
 import type { LineCount, MarkCount, PaneState, Scenario } from './types.mjs';
 
 /** Tells whether a line with the content `text` is counted: a blank one is not. */
@@ -20,25 +21,29 @@ function touched(pane: PaneState): number {
 
 /**
  * Counts the lines touched by the last step of each of `states`; every
- * one of them is the panes after one step. The first pane is counted
- * apart from the others.
+ * one of them is the panes of `scenario` after one step. The `source`
+ * panes are counted apart from the `derived` ones.
  */
-export function countLines(states: readonly (readonly PaneState[])[]): LineCount {
+export function countLines(scenario: Scenario, states: readonly (readonly PaneState[])[]): LineCount {
+	const sources = new Set(panesOn(scenario, 'source'));
 	let source = 0;
 	let derived = 0;
-	const panes = new Set<string>();
+	const sourcePanes = new Set<string>();
+	const derivedPanes = new Set<string>();
 	for (const state of states) {
-		state.forEach((pane, index) => {
+		for (const pane of state) {
 			const lines = touched(pane);
-			if (index === 0) {
+			if (lines === 0) continue;
+			if (sources.has(pane.id)) {
 				source += lines;
-			} else if (lines > 0) {
+				sourcePanes.add(pane.id);
+			} else {
 				derived += lines;
-				panes.add(pane.id);
+				derivedPanes.add(pane.id);
 			}
-		});
+		}
 	}
-	return { source, derived, panes: panes.size };
+	return { source, sourcePanes: sourcePanes.size, derived, derivedPanes: derivedPanes.size };
 }
 
 /**

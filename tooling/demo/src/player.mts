@@ -51,8 +51,8 @@ export class Player {
 			canGoBack: this.path.length > 1,
 			trail: trailOf(this.scenario, this.path),
 			marks: countMarks(this.scenario, panes),
-			stepCount: countLines(taken.slice(-1)),
-			totalCount: countLines(taken),
+			stepCount: countLines(this.scenario, taken.slice(-1)),
+			totalCount: countLines(this.scenario, taken),
 		};
 	}
 
@@ -84,6 +84,19 @@ export class Player {
 			this.part = taken.part;
 		}
 		return this.state;
+	}
+
+	/**
+	 * Makes the move that leads on without a choice, the one a key
+	 * makes: in a tutorial with parts of the current step still to
+	 * come, the next part; otherwise the first of the steps reachable
+	 * from here. Returns the new state, or `undefined` at the end of a
+	 * path, where nothing changes.
+	 */
+	public forward(): PresentationState | undefined {
+		if (this.part && this.part.number < this.part.count) return this.proceed();
+		const [first] = this.state.next;
+		return first ? this.advance(first.id) : undefined;
 	}
 
 	/** Leaves the current step, all its parts at once: the state becomes the one before it, shown whole. At the start step nothing changes. */

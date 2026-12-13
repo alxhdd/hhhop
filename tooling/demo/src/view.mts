@@ -3,20 +3,34 @@
  * buttons that move between steps. This is the only module of the
  * package that touches the DOM.
  *
+ * The panes stand on two sides, the `source` ones and the `derived`
+ * ones, and a side shows one of its panes at a time. Above it stand
+ * the tabs of its panes: a pane has its tab while it holds a line, so
+ * a file comes with its first line and goes with its last. A tab is a
+ * button that shows its pane; on a side of one pane it is plain text.
+ * The tab of a pane the last step touched is marked `is-touched`.
+ *
  * The view draws every pane anew when its content changes. Appearance
  * belongs to the stylesheet, which keys on the classes and `data-`
- * attributes written here. The only inline style the view sets is the
- * custom property `--demo-shift` of a line: the distance from the place
- * the line had before the redraw, for the stylesheet to slide it from
- * there.
+ * attributes written here. The only inline styles the view sets are
+ * two custom properties: `--demo-shift` of a line, the distance from
+ * the place the line had before the redraw, for the stylesheet to slide
+ * it from there, and `--demo-speed` of the presentation, the pace the
+ * stylesheet divides the times of its slides by.
  *
- * After a move forward the first pane is redrawn at once and what
- * changed in it is typed in. When the typing is over, the other panes
- * that are about to change show for a moment that they are being
- * worked on, marked `is-working`; then they are redrawn, and what
- * changed in them settles out of random characters. A line that goes
- * stays in its place, marked `is-removed`, until its pane has shown it
- * going.
+ * After a move forward the panes that change take their turns, in
+ * display order, and the side of a pane shows it for its turn: the
+ * pane is redrawn and what changed in it is shown by a text effect,
+ * and after a pause the next pane of the side follows. In a `source`
+ * pane the change is typed in. Before the first `derived` pane the
+ * side of those panes shows for a moment that it is being worked on,
+ * marked `is-working`; what changed in such a pane settles out of
+ * random characters, in colours that keep changing until the line has
+ * settled. A line that goes stays in its place, marked `is-removed`,
+ * until its pane has shown it going. The option `speed` sets the pace
+ * of all that: the text effects, the moment of work, the pauses and
+ * the slides. A click on a tab while the turns are still on ends them
+ * at once: every pane shows what it holds.
  *
  * A tutorial shows the note of the current part in its pane, under the
  * line it is about, with the buttons that lead on: to the next part
@@ -29,14 +43,26 @@
  * The legend, under the counter, says what the marks of lines mean
  * and how many lines carry each of them at the moment. A marked line
  * has the meaning of its marks as its hint.
+ *
+ * Inside the presentation the right arrow key leads on, to the next
+ * part of a tutorial or else to the first of the next steps, and the
+ * left one leaves the current step. The keys are heard while the focus
+ * is in the presentation; a click anywhere in it brings the focus
+ * there.
+ *
+ * The name and the description of the current step keep the room the
+ * tallest of all steps needs, so the panes below stay where they are
+ * from step to step: the texts of all steps lie under the one shown,
+ * invisible, marked `demo-ghost`.
  */
 
 import { loadScenario } from './load.mjs';
 import { linkMap } from './links.mjs';
 import { Player } from './player.mjs';
-import { Reveal } from './reveal.mjs';
+import { Reveal, speedOf } from './reveal.mjs';
 import { ScenarioError } from './scenario.mjs';
-import type { EffectKind, Line, LineCount, MountOptions, PaneState, PlayOptions, PresentationState, RevealItem, Scenario, Segment, TrailStop } from './types.mjs';
+import { panesOn } from './sides.mjs';
+import type { EffectKind, Line, LineCount, MountOptions, PaneSide, PaneState, PresentationState, RevealItem, Scenario, Segment, TrailStop, ViewOptions } from './types.mjs';
 
 /** Label of the button that goes back one step. */
 const BACK_LABEL = 'Back';
@@ -54,10 +80,20 @@ const BACK_TO_LABEL = 'Back to';
 const SKIPPED_LABEL = 'skipped';
 /** Label of the button of a note that shows the next part of the step. */
 const NEXT_PART_LABEL = 'Next';
-/** Label a pane shows while it is being worked on. */
+/** The key that leads on, as `KeyboardEvent.key` names it. */
+const FORWARD_KEY = 'ArrowRight';
+/** The key that leaves the current step, as `KeyboardEvent.key` names it. */
+const BACK_KEY = 'ArrowLeft';
+/** Label a side shows while its panes are being worked on. */
 const WORKING_LABEL = 'AI at work';
-/** Time the panes about to change show that they are being worked on, in milliseconds. */
+/** Time the side of the panes about to change shows that they are being worked on, in milliseconds at the usual pace. */
 const WORK_DURATION = 900;
+/** Time a pane that has had its turn stays in sight before the next pane of its side takes over, in milliseconds at the usual pace. */
+const TURN_PAUSE = 500;
+/** The sides, in the order they are shown. */
+const SIDES: readonly PaneSide[] = ['source', 'derived'];
+/** Name of the tabs of each side, for assistive technology. */
+const SIDE_LABELS: Record<PaneSide, string> = { source: 'Source files', derived: 'Derived files' };
 
 /** How many notes were shown so far, in all presentations of the page: the source of their ids. */
 let notesShown = 0;
@@ -75,10 +111,40 @@ function plural(count: number, noun: string): string {
 	return `${count} ${noun}${count === 1 ? '' : 's'}`;
 }
 
-/** Describes `count` in words, e.g. `2 lines in cart.hhhop → 14 lines in 4 files`; `source` is the title of the first pane. */
-function describeCount(count: LineCount, source: string): string {
-	const derived = count.panes > 0 ? `${plural(count.derived, 'line')} in ${plural(count.panes, 'file')}` : plural(0, 'line');
-	return `${plural(count.source, 'line')} in ${source} → ${derived}`;
+/** Describes `lines` touched in `files` files in words, e.g. `14 lines in 4 files`, or `0 lines` when no file was touched. */
+function describeSide(lines: number, files: number): string {
+	return files > 0 ? `${plural(lines, 'line')} in ${plural(files, 'file')}` : plural(0, 'line');
+}
+
+/**
+ * Describes `count` in words, e.g. `2 lines in cart.hhhop → 14 lines
+ * in 4 files`. `source` is the title of the `source` pane of a scenario
+ * that has one such; for any other scenario it is `undefined`, and the
+ * files touched on that side are counted too, e.g. `3 lines in 2 files
+ * → 14 lines in 4 files`.
+ */
+function describeCount(count: LineCount, source: string | undefined): string {
+	const written = source === undefined ? describeSide(count.source, count.sourcePanes) : `${plural(count.source, 'line')} in ${source}`;
+	return `${written} → ${describeSide(count.derived, count.derivedPanes)}`;
+}
+
+/**
+ * Returns a box that holds `node` and is as tall as the tallest of
+ * `texts` makes an element like it: every text lies in the box under
+ * `node`, in an invisible copy of it that assistive technology skips.
+ * `node` must still be empty.
+ */
+function reserve(node: HTMLElement, texts: readonly string[]): HTMLElement {
+	const box = element('div', 'demo-reserve');
+	box.append(node);
+	for (const text of new Set(texts)) {
+		const ghost = node.cloneNode(false) as HTMLElement;
+		ghost.classList.add('demo-ghost');
+		ghost.textContent = text;
+		ghost.setAttribute('aria-hidden', 'true');
+		box.append(ghost);
+	}
+	return box;
 }
 
 /** Describes `stop` in words, e.g. `Back to: Start`: the text of its dot in the trail. */
@@ -95,6 +161,18 @@ export class PresentationView {
 	private readonly player: Player;
 	/** The outermost element of the presentation. */
 	private readonly frame: HTMLElement;
+	/** How fast the changes of a move are shown, as a share of the usual pace. */
+	private readonly speed: number;
+	/** The side each pane stands on, keyed by pane id, in display order. */
+	private readonly sides = new Map<string, PaneSide>();
+	/** The element of each pane, keyed by pane id. */
+	private readonly paneNodes = new Map<string, HTMLElement>();
+	/** The tab of each pane, keyed by pane id. */
+	private readonly tabs = new Map<string, HTMLElement>();
+	/** Id of the pane each side shows. */
+	private readonly opened = new Map<PaneSide, string>();
+	/** Ids of the panes drawn with the marks of a step that touched them. */
+	private readonly touched = new Set<string>();
 	/** The element holding the lines of each pane, keyed by pane id. */
 	private readonly paneBodies = new Map<string, HTMLElement>();
 	/** Shows the name of the current step. */
@@ -105,8 +183,8 @@ export class PresentationView {
 	private readonly stepCount: HTMLElement;
 	/** Shows what all steps so far touched. */
 	private readonly totalCount: HTMLElement;
-	/** Title of the first pane, which the counter names. */
-	private readonly sourceTitle: string;
+	/** Title of the `source` pane, which the counter names, when the scenario has one such. */
+	private readonly sourceTitle: string | undefined;
 	/** Shows what the marks of lines mean and how many lines carry each. */
 	private readonly legend: HTMLElement;
 	/** What every mark of the legend means, keyed by mark. */
@@ -127,6 +205,10 @@ export class PresentationView {
 	private effect: Reveal | undefined;
 	/** The timer that ends the moment in which panes show that they are being worked on, while it runs. */
 	private working: number | undefined;
+	/** The timer that ends the pause between the turns of two panes, while it runs. */
+	private pausing: number | undefined;
+	/** Whether panes are still taking their turns after a move forward. */
+	private playing = false;
 	/** Id of the step whose panes have shown that already, so the later parts of the step do not repeat it. */
 	private worked: string | undefined;
 	/** The note shown, when one is. */
@@ -145,28 +227,53 @@ export class PresentationView {
 	private traced: string | undefined;
 
 	/** Builds the presentation of `scenario` in `root`, replacing the root's content, and shows the start step. */
-	public constructor(root: HTMLElement, scenario: Scenario, options: PlayOptions = {}) {
+	public constructor(root: HTMLElement, scenario: Scenario, options: ViewOptions = {}) {
 		this.root = root;
 		this.player = new Player(scenario, options);
 
 		this.frame = element('section', 'demo');
 		this.frame.dataset['scenario'] = scenario.id;
+		this.speed = speedOf(options.speed);
+		this.frame.style.setProperty('--demo-speed', String(this.speed));
+		// A click anywhere inside brings the focus here, and with it the keys.
+		this.frame.tabIndex = -1;
+		this.frame.addEventListener('keydown', (event) => this.press(event));
 		const panes = element('div', 'demo-panes');
-		for (const pane of scenario.panes) {
-			const figure = element('figure', 'demo-pane');
-			figure.dataset['pane'] = pane.id;
-			figure.dataset['language'] = pane.language;
-			const body = element('div', 'demo-lines');
-			const title = element('figcaption', 'demo-pane-title', pane.title);
-			if (pane !== scenario.panes[0]) {
-				// Decoration only: what the pane holds afterwards is what counts.
-				const status = element('span', 'demo-pane-status', WORKING_LABEL);
-				status.setAttribute('aria-hidden', 'true');
-				title.append(status);
+		for (const side of SIDES) {
+			const ids = new Set(panesOn(scenario, side));
+			if (ids.size === 0) continue;
+			const box = element('div', 'demo-side');
+			box.dataset['side'] = side;
+			const tabs = element('div', 'demo-tabs');
+			tabs.setAttribute('role', 'group');
+			tabs.setAttribute('aria-label', SIDE_LABELS[side]);
+			box.append(tabs);
+			for (const pane of scenario.panes) {
+				if (!ids.has(pane.id)) continue;
+				// A side of one pane has nothing to switch between.
+				const tab = element(ids.size > 1 ? 'button' : 'span', 'demo-tab', pane.title);
+				if (tab instanceof HTMLButtonElement) tab.type = 'button';
+				tab.dataset['pane'] = pane.id;
+				tabs.append(tab);
+				const figure = element('figure', 'demo-pane');
+				figure.dataset['pane'] = pane.id;
+				figure.dataset['language'] = pane.language;
+				figure.setAttribute('aria-label', pane.title);
+				const body = element('div', 'demo-lines');
+				figure.append(body);
+				box.append(figure);
+				this.sides.set(pane.id, side);
+				this.tabs.set(pane.id, tab);
+				this.paneNodes.set(pane.id, figure);
+				this.paneBodies.set(pane.id, body);
 			}
-			figure.append(title, body);
-			panes.append(figure);
-			this.paneBodies.set(pane.id, body);
+			if (side === 'derived') {
+				// Decoration only: what the panes hold afterwards is what counts.
+				const status = element('span', 'demo-side-status', WORKING_LABEL);
+				status.setAttribute('aria-hidden', 'true');
+				tabs.append(status);
+			}
+			panes.append(box);
 		}
 		panes.addEventListener('pointerover', (event) => {
 			this.pointed = this.linkedLineAt(event.target);
@@ -188,6 +295,13 @@ export class PresentationView {
 			this.trace();
 		});
 		panes.addEventListener('click', (event) => {
+			const tab = event.target instanceof Element ? event.target.closest<HTMLElement>('button.demo-tab') : null;
+			if (tab) {
+				// What is pinned stays pinned, so its links can be looked up pane by pane.
+				this.finish();
+				this.open(tab.dataset['pane'] ?? '');
+				return;
+			}
 			// A click that ends a text selection is not a pin.
 			if (document.getSelection()?.isCollapsed === false) return;
 			const id = this.linkedLineAt(event.target);
@@ -203,14 +317,21 @@ export class PresentationView {
 		const count = element('p', 'demo-count');
 		this.stepCount = element('span', 'demo-count-step');
 		this.totalCount = element('span', 'demo-count-total');
-		this.sourceTitle = scenario.panes[0]?.title ?? '';
-		// With a single pane there is nothing for the first one to be compared with.
-		count.hidden = scenario.panes.length < 2;
+		const sources = panesOn(scenario, 'source');
+		this.sourceTitle = sources.length === 1 ? scenario.panes.find((pane) => pane.id === sources[0])?.title : undefined;
+		// With all panes on one side there is nothing to set against anything.
+		count.hidden = sources.length === 0 || sources.length === scenario.panes.length;
 		count.append(this.stepCount, this.totalCount);
 		this.legend = element('p', 'demo-legend');
 		this.markLabels = new Map(Object.entries(scenario.marks ?? {}).map(([mark, spec]) => [mark, spec.label]));
 		this.legend.hidden = this.markLabels.size === 0;
-		step.append(this.stepName, this.stepDescription, count, this.legend);
+		const steps = Object.values(scenario.steps);
+		step.append(
+			reserve(this.stepName, steps.map((each) => each.name)),
+			reserve(this.stepDescription, steps.map((each) => each.description)),
+			count,
+			this.legend,
+		);
 
 		const controls = element('div', 'demo-controls');
 		this.nextButtons = element('div', 'demo-next');
@@ -218,6 +339,7 @@ export class PresentationView {
 		this.restartButton = element('button', 'demo-button demo-restart', RESTART_LABEL);
 		this.backButton.type = 'button';
 		this.restartButton.type = 'button';
+		this.backButton.setAttribute('aria-keyshortcuts', BACK_KEY);
 		this.trail = element('ol', 'demo-trail');
 		this.trail.setAttribute('aria-label', TRAIL_LABEL);
 		controls.append(this.nextButtons, this.backButton, this.restartButton, this.trail);
@@ -239,60 +361,203 @@ export class PresentationView {
 		this.frame.append(element('h2', 'demo-title', scenario.title), controls, step, panes);
 		const state = this.player.state;
 		this.renderStep(state);
-		for (const pane of state.panes) this.renderPane(pane, false, false);
+		this.redraw(state.panes, false, false, false);
 		root.replaceChildren(this.frame);
+		if (options.focus === true && document.activeElement === document.body) this.frame.focus({ preventScroll: true });
+	}
+
+	/**
+	 * Makes the move of a key pressed inside the presentation: the
+	 * right arrow leads on (see `Player.forward`), the left one leaves
+	 * the current step. A key held down, a key with a modifier and a
+	 * key that has nowhere to lead are left to the browser.
+	 */
+	private press(event: KeyboardEvent): void {
+		if (event.defaultPrevented || event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+		let state: PresentationState | undefined;
+		if (event.key === FORWARD_KEY) state = this.player.forward();
+		else if (event.key === BACK_KEY && this.player.state.canGoBack) state = this.player.back();
+		if (!state) return;
+		event.preventDefault();
+		// What has the focus inside a pane may go with the move; the frame keeps the keys coming.
+		if (document.activeElement?.closest('.demo-panes')) this.frame.focus({ preventScroll: true });
+		this.move(state, event.key === FORWARD_KEY);
 	}
 
 	/**
 	 * Shows `state` after a move the visitor made, and keeps the
 	 * keyboard focus on a usable button. After a move `forward` the
 	 * changes come with text effects, unless the visitor asked for
-	 * reduced motion: the first pane is typed in, and when that is
-	 * over the other panes show that they are being worked on, change
-	 * and settle out of random characters. Any other move shows the
-	 * whole state at once. The note of a tutorial part comes as soon as
-	 * its pane is drawn.
+	 * reduced motion: the panes that change take their turns (see
+	 * `unfold`), and the others show the state at once. Any other move
+	 * shows the whole state at once: one forward lets every side show
+	 * the first of its panes that changed, and after one back a side
+	 * shows the pane it showed, while that one has its tab. The note of
+	 * a tutorial part comes as soon as its pane is drawn.
 	 */
 	private move(state: PresentationState, forward: boolean): void {
 		this.halt();
 		this.dismiss();
 		if (!forward || this.frame.dataset['step'] !== state.stepId) this.worked = undefined;
 		this.renderStep(state);
-		const [first, ...rest] = state.panes;
 		const part = state.part;
-		if (first && forward && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-			// Until their turn the other panes show the state before the move, without the marks of the step before.
-			for (const pane of rest) {
+		if (forward && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+			const changing = state.panes.filter((pane) => this.differs(pane));
+			// Until its turn a pane shows the state before the move, without the marks of the step before.
+			for (const pane of changing) {
 				for (const line of this.paneBodies.get(pane.id)?.children ?? []) line.classList.remove('is-inserted', 'is-changed');
+				this.touched.delete(pane.id);
 			}
-			const typed = this.renderPane(first, true, true);
-			if (part?.pane === first.id) this.annotate(state);
-			this.play('type', typed, () => {
-				this.sweep(this.leftovers([first]));
-				this.work(state.stepId, rest.filter((pane) => this.differs(pane)), () => {
-					const scrambled = rest.flatMap((pane) => this.renderPane(pane, true, true));
-					if (part && part.pane !== first.id) this.annotate(state);
-					this.play('scramble', scrambled, () => {
-						this.sweep(this.leftovers(rest));
-						this.paneBodies.get(first.id)?.querySelector('.demo-caret')?.remove();
-					});
-				});
-			});
+			this.redraw(state.panes.filter((pane) => !changing.includes(pane)), true, false, false);
+			if (part && !changing.some((pane) => pane.id === part.pane)) this.annotate(state);
+			this.playing = true;
+			this.unfold(state, changing);
 		} else {
-			for (const pane of state.panes) this.renderPane(pane, state.canGoBack, false);
+			this.redraw(state.panes, state.canGoBack, false, forward);
 			this.annotate(state);
 		}
 		// With a note to come, the focus waits for its buttons.
 		if (!part) this.refocus();
 	}
 
-	/** Stops what the last move left in progress: a text effect, or the moment in which panes show that they are being worked on. */
+	/**
+	 * Gives the first of `panes` its turn and then the others theirs.
+	 * The side of the pane shows it; the pane is redrawn as `state` has
+	 * it, and what changed is typed in, or in a `derived` pane settles
+	 * out of random characters, after the moment of work the step
+	 * starts such panes with (see `work`). Before the next pane of the
+	 * same side takes over there is a pause, and a pane left without a
+	 * line keeps its tab for that long. After the last turn the side of
+	 * the note shows the pane of the note again.
+	 */
+	private unfold(state: PresentationState, panes: readonly PaneState[]): void {
+		const [pane, ...later] = panes;
+		if (!pane) {
+			this.playing = false;
+			for (const caret of this.frame.querySelectorAll('.demo-caret')) caret.remove();
+			if (this.note && state.part) {
+				this.open(state.part.pane);
+				this.refocus(this.note.querySelector('button') ?? undefined);
+			}
+			return;
+		}
+		const derived = this.sides.get(pane.id) !== 'source';
+		/** Redraws the pane and plays its effect. */
+		const show = (): void => {
+			const items = this.redraw([pane], true, true, true);
+			if (state.part?.pane === pane.id) this.annotate(state);
+			this.play(derived ? 'scramble' : 'type', items, () => {
+				const stays = pane.lines.length > 0;
+				if (stays) this.sweep(this.leftovers([pane]));
+				/** Leaves the pane for the ones after it. */
+				const leave = (): void => {
+					if (!stays) this.sweep(this.leftovers([pane]));
+					this.unfold(state, later);
+				};
+				const next = later[0];
+				if (next && this.sides.get(next.id) === this.sides.get(pane.id)) this.pause(leave);
+				else leave();
+			});
+		};
+		if (!derived) {
+			show();
+			return;
+		}
+		// A file that is there already is in sight while it is worked on.
+		if (this.tabs.get(pane.id)?.hidden === false) this.open(pane.id);
+		this.work(state.stepId, [pane], show);
+	}
+
+	/** Calls `done` after the pause between the turns of two panes; a pause the next move cuts short never ends. */
+	private pause(done: () => void): void {
+		this.pausing = window.setTimeout(() => {
+			this.pausing = undefined;
+			done();
+		}, TURN_PAUSE / this.speed);
+	}
+
+	/** Ends at once the turns a move forward left in progress: every pane shows the state, and the note of the part stands. */
+	private finish(): void {
+		if (!this.playing) return;
+		const state = this.player.state;
+		this.halt();
+		this.redraw(state.panes, state.canGoBack, false, false);
+		if (!this.note) this.annotate(state);
+	}
+
+	/**
+	 * Draws `panes` (see `renderPane`) and brings the tabs in line with
+	 * them. With `lead` every side then shows the first of the panes
+	 * drawn that differed from what it showed. Returns the lines for a
+	 * text effect, pane after pane.
+	 */
+	private redraw(panes: readonly PaneState[], showChanges: boolean, animated: boolean, lead: boolean): RevealItem[] {
+		const changing = lead ? panes.filter((pane) => this.differs(pane)) : [];
+		const items = panes.flatMap((pane) => this.renderPane(pane, showChanges, animated));
+		this.syncTabs();
+		for (const side of SIDES) {
+			const first = changing.find((pane) => this.sides.get(pane.id) === side && this.tabs.get(pane.id)?.hidden === false);
+			if (first) this.open(first.id);
+		}
+		return items;
+	}
+
+	/**
+	 * Brings the tabs in line with what the panes hold. A pane has its
+	 * tab while it holds a line, one that is going included, or the
+	 * note; on a side where no pane does, the first pane has its tab.
+	 * The tab of a pane drawn with the marks of a step that touched it
+	 * is marked `is-touched`. A side whose pane lost its tab shows the
+	 * first of its panes that has one.
+	 */
+	private syncTabs(): void {
+		for (const side of SIDES) {
+			const ids = [...this.sides].flatMap(([id, at]) => (at === side ? [id] : []));
+			const filled = ids.filter((id) => this.paneBodies.get(id)?.querySelector('.demo-line, .demo-note'));
+			const tabbed = filled.length > 0 ? filled : ids.slice(0, 1);
+			for (const id of ids) {
+				const tab = this.tabs.get(id);
+				if (!tab) continue;
+				tab.hidden = !tabbed.includes(id);
+				tab.classList.toggle('is-touched', this.touched.has(id));
+			}
+			const opened = this.opened.get(side);
+			const next = opened !== undefined && tabbed.includes(opened) ? opened : tabbed[0];
+			if (next !== undefined) this.open(next);
+		}
+	}
+
+	/** Lets the side of the pane `id` show that pane, and its tab say so. */
+	private open(id: string): void {
+		const side = this.sides.get(id);
+		if (side === undefined) return;
+		this.opened.set(side, id);
+		for (const [other, at] of this.sides) {
+			if (at !== side) continue;
+			this.paneNodes.get(other)?.classList.toggle('is-shown', other === id);
+			const tab = this.tabs.get(other);
+			if (tab instanceof HTMLButtonElement) tab.setAttribute('aria-pressed', String(other === id));
+		}
+		// Which tabs the links shown light depends on the panes shown.
+		this.traced = undefined;
+		this.trace();
+	}
+
+	/** Returns the id of the pane that holds `node`. */
+	private paneOf(node: Element): string | undefined {
+		return node.closest<HTMLElement>('.demo-pane')?.dataset['pane'];
+	}
+
+	/** Stops what the last move left in progress: a text effect, the moment in which a side shows that its panes are being worked on, or the pause between the turns of two panes. */
 	private halt(): void {
+		this.playing = false;
 		this.effect?.stop();
 		this.effect = undefined;
 		window.clearTimeout(this.working);
 		this.working = undefined;
-		for (const pane of this.frame.querySelectorAll('.is-working')) pane.classList.remove('is-working');
+		window.clearTimeout(this.pausing);
+		this.pausing = undefined;
+		for (const side of this.frame.querySelectorAll('.is-working')) side.classList.remove('is-working');
 	}
 
 	/** Tells whether `pane` differs from what its element shows: in its lines or in their content. */
@@ -305,10 +570,11 @@ export class PresentationView {
 	}
 
 	/**
-	 * Lets `panes`, which are about to change, show for a moment that
-	 * they are being worked on, and then calls `done`. With no pane to
-	 * change, and when the step `stepId` has shown that already, `done`
-	 * is called at once. A moment the next move cuts short never ends.
+	 * Lets the sides of `panes`, which are about to change, show for a
+	 * moment that they are being worked on, and then calls `done`. With
+	 * no pane to change, and when the step `stepId` has shown that
+	 * already, `done` is called at once. A moment the next move cuts
+	 * short never ends.
 	 */
 	private work(stepId: string, panes: PaneState[], done: () => void): void {
 		if (panes.length === 0 || this.worked === stepId) {
@@ -316,11 +582,12 @@ export class PresentationView {
 			return;
 		}
 		this.worked = stepId;
-		for (const pane of panes) this.paneBodies.get(pane.id)?.closest('.demo-pane')?.classList.add('is-working');
+		for (const pane of panes) this.paneNodes.get(pane.id)?.closest('.demo-side')?.classList.add('is-working');
 		this.working = window.setTimeout(() => {
-			this.halt();
+			this.working = undefined;
+			for (const side of this.frame.querySelectorAll('.is-working')) side.classList.remove('is-working');
 			done();
-		}, WORK_DURATION);
+		}, WORK_DURATION / this.speed);
 	}
 
 	/** Moves the keyboard focus, when a move took it away, to `preferred` or else to the first usable button. The page does not scroll away from a note. */
@@ -333,9 +600,10 @@ export class PresentationView {
 	/**
 	 * Shows the note of the part of `state`, when it has one, in its
 	 * pane, which must be drawn already: under the line the note is
-	 * about and under the lines that are going from there. The note
-	 * carries the buttons that lead on: to the next part or, after the
-	 * last one, to the steps reachable from here.
+	 * about and under the lines that are going from there. The side of
+	 * the pane shows it. The note carries the buttons that lead on: to
+	 * the next part or, after the last one, to the steps reachable from
+	 * here.
 	 */
 	private annotate(state: PresentationState): void {
 		const part = state.part;
@@ -356,6 +624,7 @@ export class PresentationView {
 		const buttons = part.number < part.count
 			? [button(NEXT_PART_LABEL, () => this.player.proceed())]
 			: state.next.map((next) => button(next.name, () => this.player.advance(next.id)));
+		buttons[0]?.setAttribute('aria-keyshortcuts', FORWARD_KEY);
 		const actions = element('div', 'demo-note-actions');
 		actions.append(...buttons, element('span', 'demo-note-progress', `${part.number} / ${part.count}`));
 		note.append(text, actions);
@@ -364,6 +633,8 @@ export class PresentationView {
 		while (below?.classList.contains('is-removed')) below = below.nextElementSibling;
 		this.settle(() => body.insertBefore(note, below));
 		this.note = note;
+		this.syncTabs();
+		this.open(part.pane);
 		note.scrollIntoView({ block: 'nearest' });
 		this.refocus(buttons[0]);
 	}
@@ -374,6 +645,7 @@ export class PresentationView {
 		if (!note) return;
 		this.note = undefined;
 		this.settle(() => note.remove());
+		this.syncTabs();
 	}
 
 	/** Plays the text effect `effect` on `items` and calls `done` when it is over; an effect stopped by the next move never ends. */
@@ -383,14 +655,19 @@ export class PresentationView {
 		const reveal = new Reveal(effect, items, show, drop, () => {
 			if (this.effect === reveal) this.effect = undefined;
 			done();
-		});
+		}, this.speed);
 		this.effect = reveal;
 		reveal.start();
 	}
 
-	/** Shows `segments` as the content of the line `id`: plain text as it is, every other stretch in an element the stylesheet keys on. */
+	/** Shows `segments` as the content of the line `id`: plain text as it is, every other stretch in an element the stylesheet keys on, with its colour of a scramble as `data-tone`. */
 	private show(id: string, segments: Segment[]): void {
-		this.lineNodes.get(id)?.replaceChildren(...segments.map((segment) => (segment.kind === 'text' ? segment.text : element('span', `demo-${segment.kind}`, segment.text))));
+		this.lineNodes.get(id)?.replaceChildren(...segments.map((segment) => {
+			if (segment.kind === 'text') return segment.text;
+			const node = element('span', `demo-${segment.kind}`, segment.text);
+			if (segment.tone !== undefined) node.dataset['tone'] = String(segment.tone);
+			return node;
+		}));
 	}
 
 	/** Scrolls `body`, when it scrolls on its own as in the stage layout, so that `line` is in sight; a line already in sight stays where it is. */
@@ -412,6 +689,8 @@ export class PresentationView {
 	 * Shows the links of the line under the pointer, or else of the line
 	 * the keyboard focused, or else of the pinned line: that line and
 	 * the lines linked to it are marked, the ones marked before are not.
+	 * A linked line in a pane that is not shown marks the tab of its
+	 * pane as well.
 	 */
 	private trace(): void {
 		const traced = this.pointed ?? this.focused ?? this.pinned;
@@ -431,16 +710,33 @@ export class PresentationView {
 			if (!linked) continue;
 			linked.classList.add('is-linked');
 			this.marked.push(linked);
+			const pane = this.paneOf(linked) ?? '';
+			const tab = this.tabs.get(pane);
+			if (!tab || this.paneNodes.get(pane)?.classList.contains('is-shown')) continue;
+			tab.classList.add('is-linked');
+			this.marked.push(tab);
 		}
 	}
 
-	/** Scrolls the panes that do not hold the line `id` so that the first line linked to it is in sight. */
+	/**
+	 * Brings the lines linked to the line `id` in sight. A side that
+	 * shows neither that line nor a line linked to it shows the first of
+	 * its panes that holds a linked one, and every pane that does not
+	 * hold the line `id` scrolls so that its first linked line is in
+	 * sight.
+	 */
 	private follow(id: string): void {
 		const origin = this.lineNodes.get(id);
-		const linked = (this.links.get(id) ?? []).map((other) => this.lineNodes.get(other));
+		const linked = (this.links.get(id) ?? []).flatMap((other) => this.lineNodes.get(other) ?? []);
+		for (const side of SIDES) {
+			const shown = this.paneBodies.get(this.opened.get(side) ?? '');
+			if (!shown || (origin && shown.contains(origin)) || linked.some((node) => shown.contains(node))) continue;
+			const pane = linked.flatMap((node) => this.paneOf(node) ?? []).find((other) => this.sides.get(other) === side);
+			if (pane !== undefined) this.open(pane);
+		}
 		for (const body of this.paneBodies.values()) {
 			if (origin && body.contains(origin)) continue;
-			const line = linked.find((node) => node && body.contains(node));
+			const line = linked.find((node) => body.contains(node));
 			if (line) this.reveal(body, line);
 		}
 	}
@@ -464,10 +760,11 @@ export class PresentationView {
 		}));
 		this.backButton.disabled = !state.canGoBack;
 		this.restartButton.disabled = !state.canGoBack;
-		this.nextButtons.replaceChildren(...state.next.map((next) => {
+		this.nextButtons.replaceChildren(...state.next.map((next, index) => {
 			const button = element('button', 'demo-button demo-forward', next.name);
 			button.type = 'button';
 			button.dataset['step'] = next.id;
+			if (index === 0) button.setAttribute('aria-keyshortcuts', FORWARD_KEY);
 			return button;
 		}));
 		// A scenario of one step has no trail to show.
@@ -505,6 +802,8 @@ export class PresentationView {
 	private renderPane(pane: PaneState, showChanges: boolean, animated: boolean): RevealItem[] {
 		const body = this.paneBodies.get(pane.id);
 		if (!body) return [];
+		if (showChanges && pane.inserted.length + pane.changed.length + pane.removed.length > 0) this.touched.add(pane.id);
+		else this.touched.delete(pane.id);
 		const kept = new Set(pane.lines.map((line) => line.id));
 		const tops = new Map<string, number>();
 		const before = new Map<string, string>();
@@ -569,6 +868,7 @@ export class PresentationView {
 				node.remove();
 			}
 		});
+		this.syncTabs();
 	}
 
 	/** Makes `change`, which adds or takes away content of the panes; every line it moves, and the note, slides to its new place from where it was seen. */

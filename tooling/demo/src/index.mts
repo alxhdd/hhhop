@@ -14,4 +14,5 @@ export { linkMap } from './links.mjs';
 export { LoadError, loadScenario } from './load.mjs';
 export { Player } from './player.mjs';
 export { MAX_STATES, parseScenario, SCENARIO_FORMAT, ScenarioError, validateScenario } from './scenario.mjs';
+export { panesOn, sideOf } from './sides.mjs';
 export { trailOf } from './trail.mjs';
